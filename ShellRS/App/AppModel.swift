@@ -16,6 +16,21 @@ enum AppTab: Hashable {
     case settings
 }
 
+/// What shows beside a terminal, one at a time, as the desktop's right
+/// sidebar: beside it on a wide window with room, over it otherwise.
+enum SideTool: Hashable {
+    case files
+    case assistant
+
+    /// Its width beside the terminal.
+    var width: Double {
+        switch self {
+        case .files: AppLayout.filesMinimum
+        case .assistant: AppLayout.assistantMinimum
+        }
+    }
+}
+
 /// What a command asks of the host list.
 enum HostListRequest: Equatable {
     case newHost
@@ -34,6 +49,8 @@ final class AppModel {
     let ads: AdsModel
     let sync: SyncModel
     let status: StatusModel
+    /// AI 助手: the model services and this device's choices.
+    let assistant: AssistantModel
     /// 状态 first, once it has hosts to show; the hosts until then. A wide
     /// window opens on its terminals: the hosts connected lately.
     var tab = AppTab.hosts
@@ -71,29 +88,44 @@ final class AppModel {
     /// Whether a wide window shows its sidebar; hidden, the page has the
     /// width.
     var sidebarShown = true
-    /// Whether a wide window shows the files of the terminal shown beside
-    /// it, as the desktop's right sidebar does; a narrow one shows them
-    /// over the terminal when asked. Kept by host as the desktop keeps its
-    /// right sidebar: a terminal shown shows them if its host's were shown,
-    /// and a host never shown them does not.
-    var showsFiles: Bool {
+    /// What shows beside the terminal shown: its files or AI 助手, beside it
+    /// on a wide window as the desktop's right sidebar, over it otherwise.
+    /// Kept by host as the desktop keeps its right sidebar: a terminal shown
+    /// shows what its host's showed, and a host never shown one shows none.
+    var sideTool: SideTool? {
         get {
-            shownSession.map { filesShown.contains($0.host.id) } ?? false
+            shownSession.flatMap { sideTools[$0.host.id] }
         }
         set {
             guard let host = shownSession?.host.id else {
                 return
             }
-            if newValue {
-                filesShown.insert(host)
-            } else {
-                filesShown.remove(host)
-            }
+            sideTools[host] = newValue
         }
     }
-    /// The hosts whose files are shown, while the app runs: its terminals
-    /// do not outlive it either.
-    private var filesShown: Set<UInt64> = []
+    /// What each host's terminals show beside them, while the app runs: its
+    /// terminals do not outlive it either.
+    private var sideTools: [UInt64: SideTool] = [:]
+
+    /// Whether the files of the terminal shown are shown beside or over it.
+    var showsFiles: Bool {
+        get { sideTool == .files }
+        set { show(.files, newValue) }
+    }
+
+    /// Whether AI 助手 is shown beside or over the terminal shown.
+    var showsAssistant: Bool {
+        get { sideTool == .assistant }
+        set { show(.assistant, newValue) }
+    }
+
+    private func show(_ tool: SideTool, _ shown: Bool) {
+        if shown {
+            sideTool = tool
+        } else if sideTool == tool {
+            sideTool = nil
+        }
+    }
 
     /// One stable sheet host outside both layout branches. Authentication can wait
     /// behind an editor, but a fold never answers or cancels its prompt.
@@ -150,8 +182,15 @@ final class AppModel {
         terminalPresented = false
     }
 
+    /// The tool beside the terminal in sight, if one is.
+    private var toolInSight: SideTool? {
+        terminalShown ? sideTool : nil
+    }
+
+    /// Whether the sidebar is in sight: put away for the tool beside the
+    /// terminal where there is no room for both.
     var sidebarVisible: Bool {
-        layout.showsSidebar(requested: sidebarShown, filesShown: showsFiles && terminalShown)
+        layout.showsSidebar(requested: sidebarShown, pane: toolInSight?.width)
     }
 
     /// Whether the terminal chosen is in sight: over a narrow window's
@@ -160,12 +199,18 @@ final class AppModel {
         shownSession != nil && terminalPresented && (!isWide || tab == .terminals)
     }
 
+    /// Whether the tool beside the terminal takes the whole window: the two
+    /// do not fit side by side.
+    var sideToolCoversTerminal: Bool {
+        toolInSight.map { !layout.fitsBesideTerminal(pane: $0.width) } ?? false
+    }
+
     var filesCoverTerminal: Bool {
-        showsFiles && terminalShown && !layout.fitsFilesBesideTerminal
+        showsFiles && sideToolCoversTerminal
     }
 
     var terminalInputAllowed: Bool {
-        guard presentedSheet == nil, !filesCoverTerminal else { return false }
+        guard presentedSheet == nil, !sideToolCoversTerminal else { return false }
         if showsFiles, let files = shownSession?.files {
             let folder = files.folderState(for: files.path.last ?? "/")
             if folder.naming != nil || folder.importing || !folder.deleting.isEmpty
@@ -179,10 +224,9 @@ final class AppModel {
 
     func setSidebarVisible(_ visible: Bool) {
         // Automatic space budgeting is temporary, not a change in preference.
-        let filesBeside = showsFiles && terminalShown
-        if !visible, filesBeside, !layout.fitsThreeColumns { return }
-        if visible, filesBeside, !layout.fitsThreeColumns {
-            showsFiles = false
+        if let beside = toolInSight, !layout.fitsThreeColumns(pane: beside.width) {
+            if !visible { return }
+            sideTool = nil
         }
         sidebarShown = visible
     }
@@ -226,12 +270,20 @@ final class AppModel {
         sync = SyncModel(service: core.sync(), deviceName: deviceName)
         let status = StatusModel(core: core, hosts: hosts, defaults: defaults)
         self.status = status
-        hosts.onChange = { [sync, status] in
+        let assistant = AssistantModel(core: core, store: hosts.store, defaults: defaults)
+        self.assistant = assistant
+        hosts.onChange = { [sync, status, assistant] in
             sync.storeChanged()
             status.hostsChanged()
+            assistant.reload()
         }
         if !status.shownHosts.isEmpty {
             tab = .status
+        }
+        assistant.onConversationDeleted = { [weak self] id in
+            for session in self?.sessions ?? [] {
+                session.assistant?.conversationGone(id)
+            }
         }
     }
 
@@ -325,11 +377,38 @@ final class AppModel {
         }
     }
 
-    /// ⌘⌥B: the files beside the terminal shown on a wide window.
+    /// The files beside the terminal shown on a wide window.
     func toggleFiles() {
+        toggle(.files)
+    }
+
+    /// AI 助手 beside the terminal shown on a wide window.
+    func toggleAssistant() {
+        toggle(.assistant)
+    }
+
+    private func toggle(_ tool: SideTool) {
         if isWide, terminalShown {
-            showsFiles.toggle()
+            show(tool, sideTool != tool)
         }
+    }
+
+    /// ⌘⌥B: the right sidebar of the terminal shown on a wide window, put
+    /// away whatever it shows; shown, it has the files.
+    func toggleRightSidebar() {
+        if isWide, terminalShown {
+            sideTool = sideTool == nil ? .files : nil
+        }
+    }
+
+    /// The AI 助手 settings, as the panel beside a terminal opens them to
+    /// set it up: a narrow window puts the terminal away first.
+    func openAssistantSettings() {
+        if !isWide {
+            hideTerminal()
+        }
+        tab = .settings
+        settingsPath = [.assistant]
     }
 
     /// ⌘W: closes the terminal in sight, not one put away or behind
@@ -430,6 +509,7 @@ final class AppModel {
             }
         }
         session.files?.end()
+        session.assistant?.end()
         session.disconnect()
     }
 }

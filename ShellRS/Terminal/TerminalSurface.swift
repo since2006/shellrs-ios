@@ -125,6 +125,65 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         String(decoding: view.getBufferAsData(), as: UTF8.self)
     }
 
+    /// What a terminal shows, for AI 助手's `read_terminal`.
+    struct Recent: Equatable {
+        var text: String
+        /// A full-screen program's screen: its buffer keeps nothing above.
+        var fullScreen: Bool
+    }
+
+    /// The last `lines` lines as plain text, wrapped lines joined and the
+    /// blank ones under the last left out.
+    func recentText(lines: Int) -> Recent {
+        guard let snapshot = view.terminalContentSnapshot(region: .history(maximumScrollbackRows: .max))
+        else {
+            return Recent(text: "", fullScreen: false)
+        }
+        var all: [String] = []
+        for row in snapshot.rows {
+            if row.isWrapped, let last = all.popLast() {
+                all.append(last + row.text)
+            } else {
+                all.append(row.text)
+            }
+        }
+        all = all.map(\.trimmingTrailingWhitespace)
+        while all.last?.isEmpty == true {
+            all.removeLast()
+        }
+        return Recent(
+            text: all.suffix(max(lines, 1)).joined(separator: "\n"),
+            fullScreen: snapshot.inputState.isAlternateBuffer)
+    }
+
+    /// Why a command could not go on the shell's line.
+    enum InsertProblem {
+        case fullScreen
+        case multiline
+    }
+
+    /// Puts `command` on the shell's line for the user to run, in place of
+    /// what was typed there (Ctrl+E, Ctrl+U), as the desktop's 插入终端
+    /// does: not over a full-screen program, and not a command of several
+    /// lines unless the program takes a paste whole. Nil when it went in.
+    func insertCommand(_ command: String) -> InsertProblem? {
+        let state = view.terminalInputStateSnapshot()
+        if state?.isAlternateBuffer == true {
+            return .fullScreen
+        }
+        let bracketed = state?.bracketedPasteMode == true
+        if command.contains(where: \.isNewline), !bracketed {
+            return .multiline
+        }
+        // As a paste: lines end in Enter, and nothing in it can end the paste.
+        let lines = command.replacingOccurrences(of: "\r\n", with: "\r")
+            .replacingOccurrences(of: "\n", with: "\r")
+            .filter { $0 != "\u{1b}" }
+        let text = bracketed ? "\u{1b}[200~\(lines)\u{1b}[201~" : lines
+        onInput(Data("\u{05}\u{15}".utf8) + Data(text.utf8))
+        return nil
+    }
+
     func focus() {
         guard focusAllowed, view.window != nil else { return }
         _ = view.becomeFirstResponder()

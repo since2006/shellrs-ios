@@ -85,4 +85,44 @@ struct TerminalSurfaceTests {
         #expect(!surface.view.isFirstResponder)
         #expect(surface.view.superview === next)
     }
+
+    /// What AI 助手's `read_terminal` gets: the last lines, a line the
+    /// terminal wrapped as the one it is, the blank ones under the last left
+    /// out, and whether a full-screen program shows.
+    @Test func theAssistantReadsTheLastLinesAsTheyWereWritten() {
+        let surface = TerminalSurface(fontSize: 13)
+        let long = String(repeating: "x", count: 300)
+        surface.feed(Data("one\r\ntwo  \r\n\(long)\r\n\r\nthree\r\n\r\n\r\n".utf8))
+        #expect(surface.recentText(lines: 2) == .init(text: "\nthree", fullScreen: false))
+        #expect(surface.recentText(lines: 5).text == "one\ntwo\n\(long)\n\nthree")
+        #expect(surface.recentText(lines: 0).text == "three")
+
+        surface.feed(Data("\u{1b}[?1049h\u{1b}[Htop - load 0.42".utf8))
+        let screen = surface.recentText(lines: 200)
+        #expect(screen.fullScreen)
+        #expect(screen.text == "top - load 0.42")
+        surface.feed(Data("\u{1b}[?1049l".utf8))
+        #expect(!surface.recentText(lines: 1).fullScreen)
+    }
+
+    /// 插入终端: the command takes the place of what was typed on the
+    /// shell's line, and nothing runs it; not over a full-screen program,
+    /// and a command of several lines only where the program takes a paste
+    /// whole.
+    @Test func aCommandGoesOnTheShellsLineOnlyWhereItCan() {
+        let surface = TerminalSurface(fontSize: 13)
+        var typed: [Data] = []
+        surface.onInput = { typed.append($0) }
+        #expect(surface.insertCommand("df -h") == nil)
+        #expect(typed == [Data("\u{05}\u{15}df -h".utf8)])
+
+        #expect(surface.insertCommand("cd /tmp\nls") == .multiline)
+        surface.feed(Data("\u{1b}[?2004h".utf8))
+        #expect(surface.insertCommand("cd /tmp\nls") == nil)
+        #expect(typed.last == Data("\u{05}\u{15}\u{1b}[200~cd /tmp\rls\u{1b}[201~".utf8))
+
+        surface.feed(Data("\u{1b}[?1049h".utf8))
+        #expect(surface.insertCommand("df -h") == .fullScreen)
+        #expect(typed.count == 2)
+    }
 }

@@ -29,6 +29,19 @@ struct TerminalWorkspace: View {
                                 model.toggleFiles()
                             }
                         }
+                        // After the files, as on the desktop: its conversation
+                        // stays after the terminal closed.
+                        ToolbarItem(placement: .primaryAction) {
+                            Toggle(
+                                isOn: Binding(
+                                    get: { model.showsAssistant },
+                                    set: { _ in model.toggleAssistant() })
+                            ) {
+                                Label("AI 助手", systemImage: "sparkles")
+                            }
+                            .toggleStyle(.button)
+                            .disabled(session.assistant == nil && session.isClosed)
+                        }
                         ToolbarItem(placement: .primaryAction) {
                             TerminalMenu(session: session)
                         }
@@ -43,6 +56,25 @@ struct TerminalWorkspace: View {
             } else {
                 SessionList()
             }
+        }
+    }
+}
+
+/// What shows beside a terminal, or over it where the two do not fit side
+/// by side: its files or AI 助手.
+struct SideToolPane: View {
+    let tool: SideTool
+    let session: TerminalSession
+
+    var body: some View {
+        switch tool {
+        case .files:
+            FilesPane(session: session)
+        case .assistant:
+            AssistantPane(session: session)
+                // Another terminal's is another conversation: opened afresh,
+                // not this one updated.
+                .id(session.id)
         }
     }
 }

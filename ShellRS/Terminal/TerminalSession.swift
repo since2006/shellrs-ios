@@ -27,6 +27,9 @@ final class TerminalSession: Identifiable {
     /// The host's files over SFTP on this terminal's connection, once
     /// asked for; it outlives reconnecting, its transfers with it.
     private(set) var files: FilesModel?
+    /// AI 助手 beside this terminal, once asked for; its conversation
+    /// outlives reconnecting.
+    private(set) var assistant: ChatModel?
 
     @ObservationIgnored private let core: Core
     @ObservationIgnored private var connection: Connection?
@@ -129,6 +132,22 @@ final class TerminalSession: Identifiable {
         return files
     }
 
+    /// AI 助手 beside this terminal: its sessions run on the terminal's
+    /// connection, as it is when each starts.
+    func openAssistant(_ app: AssistantModel, savedHost: @escaping () -> Host?) -> ChatModel {
+        if let assistant {
+            return assistant
+        }
+        let assistant = ChatModel(
+            assistant: app, core: core, host: host, savedHost: savedHost, surface: surface
+        ) { [weak self] in
+            guard let self, self.state == .connected else { return nil }
+            return self.connection
+        }
+        self.assistant = assistant
+        return assistant
+    }
+
     func answer(_ reply: PromptReply) {
         guard let prompt else {
             return
@@ -167,6 +186,7 @@ final class TerminalSession: Identifiable {
             self.terminal = terminal
             state = .connected
             files?.terminalConnected()
+            assistant?.terminalConnected()
             // The screen may have changed while the shell started.
             resize(surface.size)
             surface.focus()
@@ -212,6 +232,7 @@ final class TerminalSession: Identifiable {
         terminal = nil
         connection = nil
         files?.terminalClosed()
+        assistant?.terminalClosed()
         if let reason {
             surface.notice(reason)
         }

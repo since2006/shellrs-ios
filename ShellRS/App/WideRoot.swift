@@ -35,29 +35,27 @@ struct WideRoot: View {
         }
         // The page beside the sidebar, never under it.
         .navigationSplitViewStyle(.balanced)
-        // The files of the terminal shown, beside the whole split view:
-        // inside the detail, their bar would merge into the terminal's.
-        // Only with a terminal shown: the start page has none to show files of.
+        // The files or AI 助手 of the terminal shown, beside the whole split
+        // view: inside the detail, their bar would merge into the terminal's.
+        // Only with a terminal shown: the start page has none to show them of.
         .inspector(
             isPresented: Binding(
                 get: {
-                    model.showsFiles && model.terminalShown
-                        && model.layout.fitsFilesBesideTerminal
+                    model.sideTool != nil && model.terminalShown && !model.sideToolCoversTerminal
                 },
                 set: {
-                    if model.isWide, model.terminalShown, model.layout.fitsFilesBesideTerminal {
-                        model.showsFiles = $0
+                    if !$0, model.isWide, model.terminalShown, !model.sideToolCoversTerminal {
+                        model.sideTool = nil
                     }
                 })
         ) {
+            let width = model.sideTool?.width ?? AppLayout.filesMinimum
             Group {
-                if let session = model.shownSession {
-                    FilesPane(session: session)
+                if let tool = model.sideTool, let session = model.shownSession {
+                    SideToolPane(tool: tool, session: session)
                 }
             }
-            .inspectorColumnWidth(
-                min: AppLayout.filesMinimum, ideal: AppLayout.filesMinimum,
-                max: AppLayout.filesMinimum)
+            .inspectorColumnWidth(min: width, ideal: width, max: width)
         }
     }
 }

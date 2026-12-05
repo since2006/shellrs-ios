@@ -30,6 +30,12 @@ struct TerminalScreen: View {
                         .disabled(session.files == nil && session.isClosed)
                     }
                     ToolbarItem(placement: .primaryAction) {
+                        Button("AI 助手", systemImage: "sparkles") {
+                            model.showsAssistant = true
+                        }
+                        .disabled(session.assistant == nil && session.isClosed)
+                    }
+                    ToolbarItem(placement: .primaryAction) {
                         TerminalMenu(session: session)
                     }
                 }
