@@ -1,3 +1,4 @@
+import GameController
 import ShellRSCore
 import SwiftUI
 import UIKit
@@ -14,6 +15,7 @@ struct AssistantPane: View {
     @State private var showingHistory = false
     @State private var problem: String?
     @State private var link: URL?
+    @FocusState private var typing: Bool
 
     var body: some View {
         let assistant = model.assistant
@@ -45,8 +47,14 @@ struct AssistantPane: View {
                     }
                 } else {
                     ConversationView(chat: chat, session: session) { problem = $0 }
+                        // A tap on the conversation hides the keyboard, as
+                        // dragging it down does; its buttons go first.
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            typing = false
+                        }
                         .safeAreaInset(edge: .bottom, spacing: 0) {
-                            Composer(chat: chat, connected: session.state == .connected)
+                            Composer(chat: chat, connected: session.state == .connected, typing: $typing)
                         }
                 }
             }
@@ -547,6 +555,7 @@ private struct Now: View {
 private struct Composer: View {
     let chat: ChatModel
     let connected: Bool
+    let typing: FocusState<Bool>.Binding
     @State private var askingFullAccess = false
     @State private var showingUsage = false
 
@@ -558,6 +567,7 @@ private struct Composer: View {
             VStack(alignment: .leading, spacing: 8) {
                 TextField("问问这台主机的事…", text: $chat.draft, axis: .vertical)
                     .lineLimit(1...6)
+                    .focused(typing)
                     .disabled(!connected)
                 HStack(spacing: 8) {
                     approvalMenu
@@ -578,6 +588,11 @@ private struct Composer: View {
                         ) {
                             if chat.send(chat.draft) {
                                 chat.draft = ""
+                                // The answer gets the room; typing on a
+                                // keyboard attached goes on.
+                                if GCKeyboard.coalesced == nil {
+                                    typing.wrappedValue = false
+                                }
                             }
                         }
                         .labelStyle(.iconOnly)

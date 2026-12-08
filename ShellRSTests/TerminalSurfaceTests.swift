@@ -86,6 +86,51 @@ struct TerminalSurfaceTests {
         #expect(surface.view.superview === next)
     }
 
+    /// SwiftTerm's keyboard button over the keyboard hides it, as its symbol
+    /// says; the menu swaps the keyboard and the function keys.
+    @Test func theKeyboardButtonHidesTheKeyboardAndTheMenuHasTheFunctionKeys() throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        let controller = UIViewController()
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let surface = TerminalSurface(fontSize: 13)
+        let host = TerminalSurfaceHost(surface: surface)
+        controller.view.addSubview(host)
+        host.frame = CGRect(x: 0, y: 0, width: 400, height: 300)
+        let accessory = try #require(surface.view.inputAccessoryView)
+        // SwiftTerm lays out its keys once given its size, as over the keyboard.
+        accessory.bounds = CGRect(x: 0, y: 0, width: 400, height: 36)
+        let button = try #require(
+            accessory.subviews.lazy.compactMap { $0 as? UIButton }.first {
+                $0.actions(forTarget: accessory, forControlEvent: .touchDown)?
+                    .contains("toggleInputKeyboard:") == true
+            })
+
+        surface.focus()
+        #expect(surface.view.isFirstResponder)
+        button.sendActions(for: .touchDown)
+        #expect(!surface.view.isFirstResponder)
+        #expect(surface.view.inputView == nil)
+
+        // 功能键 and back to the keyboard, the terminal taking the keys.
+        surface.toggleFunctionKeys()
+        #expect(surface.view.isFirstResponder)
+        #expect(surface.view.inputView != nil)
+        surface.toggleFunctionKeys()
+        #expect(surface.view.isFirstResponder)
+        #expect(surface.view.inputView == nil)
+
+        // The button hides the function keys too; the keyboard comes next.
+        surface.toggleFunctionKeys()
+        button.sendActions(for: .touchDown)
+        #expect(!surface.view.isFirstResponder)
+        surface.focus()
+        #expect(surface.view.isFirstResponder)
+        #expect(surface.view.inputView == nil)
+    }
+
     /// What AI 助手's `read_terminal` gets: the last lines, a line the
     /// terminal wrapped as the one it is, the blank ones under the last left
     /// out, and whether a full-screen program shows.

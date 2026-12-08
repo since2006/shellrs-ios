@@ -100,6 +100,15 @@ struct TerminalMenu: View {
 
     var body: some View {
         Menu("更多", systemImage: "ellipsis.circle") {
+            // The keyboard button over the keyboard hides it: SwiftTerm's
+            // function keys are here.
+            if !session.isClosed {
+                Section {
+                    Button("功能键", systemImage: "keyboard") {
+                        session.surface.toggleFunctionKeys()
+                    }
+                }
+            }
             TerminalActions(session: session)
         }
     }

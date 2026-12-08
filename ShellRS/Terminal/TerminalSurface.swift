@@ -43,6 +43,7 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         view.nativeBackgroundColor = .black
         view.nativeForegroundColor = UIColor(white: 0.9, alpha: 1)
         view.keyboardDismissMode = .interactive
+        view.keyboardButtonPressed = { [weak self] in self?.dismissInput() }
     }
 
     /// The size the terminal has now.
@@ -196,6 +197,25 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         view.resignFirstResponder()
     }
 
+    /// SwiftTerm's function keys (F1–F10, Home, PgUp and the like) in place
+    /// of the keyboard, or the keyboard again: the bar's 更多 menu has them,
+    /// since the keyboard button over the keyboard hides it.
+    func toggleFunctionKeys() {
+        guard focusAllowed, let terminal = view as? ResizingTerminalView,
+            let accessory = view.inputAccessoryView, accessory.responds(to: Self.toggleKeys)
+        else {
+            return
+        }
+        terminal.functionKeysAsked = true
+        // Its sender is not used; a button all the same, as Swift expects one.
+        accessory.perform(Self.toggleKeys, with: UIButton())
+        terminal.functionKeysAsked = false
+        focus()
+    }
+
+    /// SwiftTerm's own: what its keyboard button does.
+    private static let toggleKeys = NSSelectorFromString("toggleInputKeyboard:")
+
     /// Takes the keys if a keyboard is attached, once the view is in the
     /// window: shown, the terminal is typed into straight away. Without a
     /// keyboard it stays as it is, rather than bring up the on-screen one.
@@ -265,6 +285,28 @@ struct TerminalSize: Equatable {
 /// scale must also reach the remote PTY, after UIKit has completed its layout.
 private final class ResizingTerminalView: TerminalView {
     var geometryChanged: () -> Void = {}
+    /// The keyboard button over the keyboard (keyboard.chevron.compact.down,
+    /// the symbol for hiding the keyboard) was tapped.
+    var keyboardButtonPressed: () -> Void = {}
+    /// The menu, not that button, swaps the keyboard and the function keys.
+    var functionKeysAsked = false
+    /// The input view as last loaded: SwiftTerm's button changes it and
+    /// then reloads, nothing else of SwiftTerm's reloads.
+    private var inputLoaded: UIView?
+
+    /// SwiftTerm's keyboard button swaps the keyboard for its function keys;
+    /// here it hides the keyboard, as its symbol says and as the user
+    /// expects of it. The function keys come from the menu instead.
+    override func reloadInputViews() {
+        guard inputView !== inputLoaded, !functionKeysAsked else {
+            inputLoaded = inputView
+            super.reloadInputViews()
+            return
+        }
+        inputView = nil
+        inputLoaded = nil
+        keyboardButtonPressed()
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()

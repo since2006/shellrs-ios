@@ -1939,6 +1939,16 @@
         }
       }
     },
+    "功能键": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Function Keys"
+          }
+        }
+      }
+    },
     "加入同步": {
       "localizations": {
         "en": {
