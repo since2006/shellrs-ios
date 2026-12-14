@@ -504,6 +504,47 @@ struct ServerTests {
         session.disconnect()
     }
 
+    /// 状态 reads the server with the core's reader, as Android's
+    /// `aHostIsReadForStatus`: the second reading has the CPU, the first
+    /// already the memory, interfaces, load, processes (the details shown),
+    /// the system and the disks; no systemd, so no services at all. Looking
+    /// at a host is not connecting to it.
+    @Test func aHostIsReadForStatus() async throws {
+        let server = try #require(TestServer.address)
+        let store = test.core.store()
+        let id = try await store.addHost(
+            draft: draft(address: server.address, port: server.port, user: TestServer.user),
+            password: .set(value: TestServer.password), proxyPassword: .keep)
+        let host = try #require(store.host(id: id))
+        let hosts = HostsModel(store: store)
+        let defaults = try #require(UserDefaults(suiteName: "ServerTests.\(UUID().uuidString)"))
+        let status = StatusModel(core: test.core, hosts: hosts, defaults: defaults)
+        status.setShown(true, for: host)
+        let monitor = status.monitor(for: host)
+        monitor.showDetails()
+        status.pageAppeared()
+        try await waitUntil("the server's key is asked about") { monitor.isAsking }
+        monitor.answer(.trustAndSave)
+        try await waitUntil("a second reading") { monitor.snapshot?.cpu != nil }
+        #expect(monitor.state == .live)
+        let snapshot = try #require(monitor.snapshot)
+        #expect(snapshot.memory.total > 0)
+        #expect(snapshot.mainInterface != nil)
+        #expect(snapshot.load != nil)
+        #expect(snapshot.cores > 0)
+        #expect(!(snapshot.processes ?? []).isEmpty)
+        #expect(monitor.system?.os.isEmpty == false)
+        // Read, and none there: a container's root is an overlay.
+        #expect(monitor.disks != nil, "the disks were read")
+        #expect(monitor.failedUnits == nil, "no systemd: no services at all")
+        #expect(monitor.history.count >= 2, "a point a reading")
+        hosts.reload()
+        #expect(hosts.recent.isEmpty)
+        monitor.hideDetails()
+        status.wentToBackground()
+        #expect(monitor.state == .idle)
+    }
+
     /// Trusts each key the login asks about until it ends asking; whose
     /// each was: a jump host's name, or `nil` for the host itself.
     private func trustEachKey(_ session: TerminalSession) async throws -> [String?] {

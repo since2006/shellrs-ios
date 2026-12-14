@@ -1,16 +1,21 @@
 import Charts
+import ShellRSCore
 import SwiftUI
 import UIKit
 
 /// How full or busy something is, as the desktop's 系统监控 colours it:
-/// green, orange from 70%, red from 90%.
+/// green, orange from 70%, red from 90%, by the core's levels.
 enum Severity {
     case normal
     case high
     case critical
 
     init(percent: Double) {
-        self = percent >= 90 ? .critical : percent >= 70 ? .high : .normal
+        switch loadLevel(percent: percent) {
+        case .normal: self = .normal
+        case .high: self = .high
+        case .critical: self = .critical
+        }
     }
 
     var color: Color {

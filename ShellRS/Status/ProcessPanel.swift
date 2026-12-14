@@ -1,3 +1,4 @@
+import ShellRSCore
 import SwiftUI
 
 /// A host's processes, over the 状态 list or a host's details: a popover
@@ -78,7 +79,7 @@ struct ProcessPanel: View {
                 : processes.sorted { ($0.memory, $0.cpu ?? 0) > ($1.memory, $1.cpu ?? 0) }
             List {
                 Section {
-                    ForEach(sorted) { process in
+                    ForEach(sorted, id: \.pid) { process in
                         ProcessRow(process: process, order: order)
                             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                     }
@@ -176,13 +177,17 @@ private struct ProcessRow: View {
     /// 「PID 4242 · www-data · 4 线程」, and the state when it is one worth
     /// knowing.
     private var details: String {
-        var parts = ["PID \(process.pid)", process.user]
+        var parts = ["PID \(process.pid)"]
+        // None when it went before its owner could be read.
+        if let user = process.user {
+            parts.append(user)
+        }
         if process.threads > 1 {
-            parts.append(String(localized: "\(process.threads) 线程"))
+            parts.append(String(localized: "\(Int(process.threads)) 线程"))
         }
         switch process.state {
-        case "D": parts.append(String(localized: "等待磁盘"))
-        case "Z": parts.append(String(localized: "僵尸进程"))
+        case .uninterruptible: parts.append(String(localized: "等待磁盘"))
+        case .zombie: parts.append(String(localized: "僵尸进程"))
         default: break
         }
         return parts.joined(separator: " · ")
