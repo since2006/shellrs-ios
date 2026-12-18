@@ -120,7 +120,7 @@ Every feature is free. The app shows a few ads, and a one-time in-app purchase r
 
 ## Download
 
-ShellRS for iOS is coming to the App Store. It runs on iPhone, iPad and iPhone Duo with iOS 17 or later. Until then, you can [build it from source](#building-from-source).
+Download ShellRS from the [App Store](https://apps.apple.com/app/shellrs/id6828910523) for iPhone and iPad running iOS or iPadOS 17 or later. See the [iOS changelog](CHANGELOG.md) or [build from source](#building-from-source).
 
 ShellRS for macOS, Windows and Linux is at [shellrs.com/download](https://shellrs.com/download).
 

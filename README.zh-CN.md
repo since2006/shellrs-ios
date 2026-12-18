@@ -120,7 +120,7 @@ ShellRS for iOS 是跨平台 SSH 客户端 [ShellRS](https://github.com/since200
 
 ## 下载
 
-ShellRS for iOS 即将上架 App Store，支持 iOS 17 及以上的 iPhone、iPad 和 iPhone Duo。在那之前，可以[从源码构建](#从源码构建)。
+在 [App Store](https://apps.apple.com/app/shellrs/id6828910523) 下载 ShellRS，支持 iOS 17 及以上的 iPhone 和 iPadOS 17 及以上的 iPad。查看 [iOS 版更新日志](CHANGELOG.zh.md)，也可以[从源码构建](#从源码构建)。
 
 macOS、Windows、Linux 版到 [shellrs.com/download](https://shellrs.com/download) 下载。
 

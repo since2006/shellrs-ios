@@ -74,6 +74,19 @@ jobs:
           build="$(date -u +%Y%m%d).$((10#$(date -u +%H%M)))"
           echo "Version $version ($build)"
           echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Release notes from both changelogs
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 scripts/release-notes.py "$VERSION"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notes
+          path: |
+            notes.md
+            notes.zh.md
 
       - name: App Store Connect key
         env:
