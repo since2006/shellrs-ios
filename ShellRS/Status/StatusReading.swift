@@ -6,7 +6,8 @@ import ShellRSCore
 extension HostSnapshot {
     /// Time since boot.
     var uptime: TimeInterval? {
-        uptimeSeconds.map(TimeInterval.init)
+        // Not `map(TimeInterval.init)`: of a UInt64 that takes the bits.
+        uptimeSeconds.map { TimeInterval($0) }
     }
 
     /// The interfaces worth a row: not loopback, and not one that never

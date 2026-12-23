@@ -154,7 +154,7 @@ final class StatusModel {
 /// the desktop's 系统监控 takes.
 @MainActor
 @Observable
-final class HostMonitor: Identifiable {
+final class HostMonitor: Identifiable, HostReadings {
     enum State: Equatable {
         /// Not looking: no page of 状态 is shown.
         case idle

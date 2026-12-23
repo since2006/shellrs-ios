@@ -73,6 +73,15 @@ Every feature is free. The app shows a few ads, and a one-time in-app purchase r
 - Bring your own model service: OpenAI, Anthropic, or one compatible with either (DeepSeek, Ollama on your own network…). Model services sync with your other devices; their API keys go into the keychain.
 - Off until you turn it on in Settings › AI assistant.
 
+**Tools beside the terminal**
+
+- The desktop's right sidebar, on the terminal's own connection with no second login: in the terminal's Tools menu on iPhone, to the right of the terminal in wide windows, with a row of icons to switch.
+- Command snippets: keep the commands you use, tap one to type or run it, synced with the desktop. Command history: what bash, zsh or fish kept on the host, with search.
+- tmux: start, attach, detach, rename and end sessions. They run on when your phone drops off, ready to pick up again.
+- Docker: containers by Compose project, to start, stop, restart or delete, with details and logs; volumes, images and networks too.
+- systemd services with their state, journal and controls; processes; connections and listening ports; system monitor; and the utilization, memory and compute processes of NVIDIA GPUs and Huawei Ascend NPUs (hidden at first).
+- Choose which to show, and in what order, in Settings › Sidebar tools.
+
 **Sync**
 
 - End-to-end encrypted sync with ShellRS on macOS, Windows and Linux and on your other iPhones and iPads, through your own WebDAV server (Nextcloud, a Synology NAS…) or S3 bucket (AWS S3, Cloudflare R2, MinIO, Alibaba Cloud OSS, Tencent Cloud COS…).
@@ -82,7 +91,7 @@ Every feature is free. The app shows a few ads, and a one-time in-app purchase r
 **iPad and iPhone Duo**
 
 - In a wide window, a sidebar menu (Status, Hosts, Terminals, Credentials, Settings) with the selected page beside it. Narrower windows, such as iPhone or a narrow Split View, use tabs.
-- The terminal with its files or the AI assistant beside it.
+- The terminal with its files, the AI assistant or another tool beside it.
 - On iPhone Duo, the inner screen gets the wide layout, and the terminal keeps clear of the fold and the cameras.
 - Folding, unfolding and resizing keep your sessions, the current page and any form you haven't finished.
 - [Keyboard shortcuts](#keyboard-shortcuts) for hosts, search, settings and terminals.
@@ -142,7 +151,7 @@ With a hardware keyboard, hold ⌘ to see them. They work in the terminal too, a
 | ⌘K | Search |
 | ⌘, | Settings |
 | ⌘B | Show or hide the sidebar (wide windows) |
-| ⌘⌥B | Show or hide what's beside the terminal, the files or the AI assistant (wide windows) |
+| ⌘⌥B | Show or hide the tools beside the terminal (wide windows) |
 | ⌘W | Close the terminal shown |
 | ⌘} / ⌘{ | Next / previous terminal |
 | ⌘1 … ⌘8 | Show terminal 1 … 8; ⌘9 shows the last one |
@@ -188,7 +197,7 @@ Compared with the desktop app, the iOS edition doesn't have these yet:
 
 - Port forwarding
 - Telnet connections
-- The desktop's other sidebar tools: Docker, services, network connections, tmux, Kubernetes, command history and snippets
+- Kubernetes and projects, from the desktop's right sidebar
 - ZMODEM (`rz` / `sz`) in the terminal
 - Running the AI assistant's commands in the terminal itself (they run on a channel of their own)
 

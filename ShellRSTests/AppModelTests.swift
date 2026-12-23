@@ -67,7 +67,7 @@ struct AppModelTests {
         // ⌘W and the files are for a terminal in sight.
         model.closeShown()
         #expect(model.sessions.count == 2)
-        model.toggleFiles()
+        model.pick(.files)
         #expect(!model.showsFiles)
         // Another page and back: still the list.
         model.tab = .hosts
@@ -227,18 +227,18 @@ struct AppModelTests {
     @Test func theFilesShowBesideATerminalOfAWideWindow() async throws {
         model.updateLayout(AppLayout(width: 1200, regular: true))
         // The start page has no terminal to show the files of.
-        model.toggleFiles()
+        model.pick(.files)
         #expect(!model.showsFiles)
         let a = try await open("a")[0]
-        model.toggleFiles()
+        model.pick(.files)
         #expect(model.showsFiles)
-        model.toggleFiles()
+        model.pick(.files)
         #expect(!model.showsFiles)
 
         // Kept by host, as the desktop's right sidebar: a host connected
         // after shows none, and its tab and another of the first host's
         // show what their host had.
-        model.toggleFiles()
+        model.pick(.files)
         let b = try await open("b")[1]
         #expect(!model.showsFiles)
         model.shownSession = a
@@ -247,9 +247,9 @@ struct AppModelTests {
         #expect(model.showsFiles)
         model.shownSession = b
         #expect(!model.showsFiles)
-        model.toggleFiles()
+        model.pick(.files)
         model.shownSession = a
-        model.toggleFiles()
+        model.pick(.files)
         #expect(!model.showsFiles)
         model.shownSession = b
         #expect(model.showsFiles)
@@ -257,28 +257,28 @@ struct AppModelTests {
         // A narrow window shows them over the terminal, from its button:
         // ⌘⌥B leaves what a wide one would show as it was.
         model.updateLayout(.compact)
-        model.toggleFiles()
+        model.toggleRightSidebar()
         #expect(model.showsFiles)
     }
 
     @Test func theAssistantTakesTheFilesPlaceBesideATerminal() async throws {
         model.updateLayout(AppLayout(width: 1200, regular: true))
         _ = try await open("a")
-        model.toggleFiles()
-        model.toggleAssistant()
+        model.pick(.files)
+        model.pick(.assistant)
         // One at a time, as the desktop's right sidebar.
         #expect(model.showsAssistant)
         #expect(!model.showsFiles)
         #expect(!model.sideToolCoversTerminal)
         #expect(model.sidebarVisible)
-        model.toggleAssistant()
+        model.pick(.assistant)
         #expect(model.sideTool == nil)
-        // ⌘⌥B puts away whatever it shows; shown, it has the files.
-        model.toggleAssistant()
+        // ⌘⌥B puts away whatever it shows, and shows that again.
+        model.pick(.assistant)
         model.toggleRightSidebar()
         #expect(model.sideTool == nil)
         model.toggleRightSidebar()
-        #expect(model.showsFiles)
+        #expect(model.showsAssistant)
 
         // No room for the sidebar beside it: the sidebar steps aside, and
         // asked for, the assistant goes.
@@ -302,6 +302,91 @@ struct AppModelTests {
         model.showsAssistant = false
         #expect(!model.sideToolCoversTerminal)
         #expect(model.terminalInputAllowed)
+    }
+
+    /// 设置 › 侧栏功能: the desktop's tools in its order at first; what is
+    /// changed is kept on this device.
+    @Test func theSideToolsOrderAndWhichAreShownAreKept() throws {
+        func again() -> AppModel {
+            AppModel(core: test.core, deviceName: "iPad", defaults: defaults)
+        }
+        // Few hosts have a GPU: it is there to turn on.
+        #expect(model.orderedSideTools == SideTool.allCases)
+        #expect(model.sideToolsShown == SideTool.allCases.dropLast())
+        #expect(model.sideToolsAreDefault)
+        model.setSideToolShown(.gpu, true)
+        #expect(!model.sideToolsAreDefault)
+        #expect(again().isSideToolShown(.gpu))
+        model.setSideToolShown(.gpu, false)
+        #expect(model.sideToolsAreDefault)
+        #expect(defaults.object(forKey: "hiddenSideTools") == nil, "as it came is no choice kept")
+
+        model.moveSideTool(.assistant, to: 0)
+        model.setSideToolShown(.history, false)
+        #expect(Array(model.sideToolsShown.prefix(4)) == [.assistant, .snippets, .files, .tmux])
+        #expect(Array(again().orderedSideTools.prefix(4)) == [.assistant, .snippets, .history, .files])
+        #expect(!again().isSideToolShown(.history))
+        // Moved back where it was, the order is the desktop's again.
+        model.moveSideTool(.assistant, to: 3)
+        #expect(defaults.stringArray(forKey: "sideToolOrder") == [])
+        // A key this version does not know, from a later one, is passed over.
+        defaults.set(["kubernetes", "files"], forKey: "sideToolOrder")
+        #expect(Array(again().orderedSideTools.prefix(3)) == [.files, .snippets, .history])
+        #expect(again().orderedSideTools.count == SideTool.allCases.count)
+        model.resetSideTools()
+        #expect(model.sideToolsAreDefault)
+    }
+
+    /// The bar's 侧栏 opens on the tool the host showed last, else the first;
+    /// one no longer offered goes from beside every terminal.
+    @Test func theSidebarOpensOnTheToolShownLast() async throws {
+        model.updateLayout(AppLayout(width: 1200, regular: true))
+        let a = try await open("a")[0]
+        let b = try await open("b")[1]
+        #expect(model.sideToolsFitBeside)
+        model.toggleRightSidebar()
+        #expect(model.sideTool == .snippets)
+        #expect(model.sideToolBeside)
+        model.sideTool = .history
+        model.shownSession = a
+        model.sideTool = .history
+        model.toggleRightSidebar()
+        #expect(model.sideTool == nil)
+        model.toggleRightSidebar()
+        #expect(model.sideTool == .history)
+
+        model.setSideToolShown(.history, false)
+        #expect(model.sideTool == nil)
+        model.toggleRightSidebar()
+        #expect(model.sideTool == .snippets)
+        model.toggleRightSidebar()
+        for tool in SideTool.allCases {
+            model.setSideToolShown(tool, false)
+        }
+        model.toggleRightSidebar()
+        #expect(model.sideTool == nil)
+        model.resetSideTools()
+        // Hidden, it went from beside the other host's terminal too.
+        model.shownSession = b
+        #expect(model.sideTool == nil)
+    }
+
+    /// With no room beside the terminal, what types into it docks under it
+    /// and leaves it the keys; the others cover it.
+    @Test(arguments: [AppLayout.compact, AppLayout(width: 700, regular: true)])
+    func theToolsThatTypeDockUnderTheTerminal(layout: AppLayout) async throws {
+        model.updateLayout(layout)
+        _ = try await open("a")
+        #expect(!model.sideToolsFitBeside)
+        for tool in SideTool.allCases {
+            model.sideTool = tool
+            let docks = [.snippets, .history, .tmux].contains(tool)
+            #expect(model.sideToolDocked == docks, "\(tool)")
+            #expect(model.sideToolCoversTerminal == !docks, "\(tool)")
+            #expect(!model.sideToolBeside)
+            #expect(model.terminalInputAllowed == docks, "\(tool)")
+            #expect(model.sidebarVisible == (docks && model.isWide), "a docked one takes no width")
+        }
     }
 
     @Test func theAssistantsSettingsOpenWhereTheWindowHasThem() async throws {
@@ -366,7 +451,7 @@ struct AppModelTests {
         #expect(!model.terminalShown)
         model.closeShown()
         #expect(model.sessions.count == 1)
-        model.toggleFiles()
+        model.pick(.files)
         #expect(!model.showsFiles)
         model.showsFiles = true
         #expect(!model.filesCoverTerminal)

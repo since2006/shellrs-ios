@@ -19,12 +19,7 @@ struct HostStatusView: View {
             if case .unsupported = monitor.state {
                 // Nothing more to read.
             } else if let snapshot = monitor.snapshot {
-                cpu(snapshot)
-                memory(snapshot)
-                network(snapshot)
-                disks(snapshot)
-                services
-                system(snapshot)
+                HostStatusSections(monitor: monitor, snapshot: snapshot)
             } else if monitor.state == .live || monitor.state == .connecting {
                 Section {
                     HStack {
@@ -93,6 +88,30 @@ struct HostStatusView: View {
                 EmptyView()
             }
         }
+    }
+
+    private func openTerminal() {
+        do {
+            try model.connect(monitor.host)
+        } catch {
+            model.hostListState.failure = Describe.store(error)
+        }
+    }
+}
+
+/// The sections of a host's details, on 状态 and in 系统监控 beside a
+/// terminal alike.
+struct HostStatusSections: View {
+    let monitor: any HostReadings
+    let snapshot: HostSnapshot
+
+    var body: some View {
+        cpu(snapshot)
+        memory(snapshot)
+        network(snapshot)
+        disks(snapshot)
+        services
+        system(snapshot)
     }
 
     private func cpu(_ snapshot: HostSnapshot) -> some View {
@@ -377,14 +396,6 @@ struct HostStatusView: View {
                 .imageScale(.small)
             Text(verbatim: StatusFormat.rate(value))
                 .monospacedDigit()
-        }
-    }
-
-    private func openTerminal() {
-        do {
-            try model.connect(monitor.host)
-        } catch {
-            model.hostListState.failure = Describe.store(error)
         }
     }
 }

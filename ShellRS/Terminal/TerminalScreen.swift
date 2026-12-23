@@ -1,48 +1,42 @@
 import ShellRSCore
 import SwiftUI
 
-/// A terminal over the whole of a narrow window, with its bar.
+/// A terminal over the whole of a narrow window, with its bar and the tool
+/// docked under it.
 struct TerminalScreen: View {
     let session: TerminalSession
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        NavigationStack {
-            TerminalPane(session: session)
-                .background(Color.black.ignoresSafeArea())
-                .navigationTitle(session.host.title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbarBackground(Color.black, for: .navigationBar)
-                .toolbarBackground(.visible, for: .navigationBar)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("收起", systemImage: "chevron.down") {
-                            model.hideTerminal()
+        DockingTools {
+            NavigationStack {
+                TerminalPane(session: session)
+                    .background(Color.black.ignoresSafeArea())
+                    .navigationTitle(session.host.title)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(Color.black, for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("收起", systemImage: "chevron.down") {
+                                model.hideTerminal()
+                            }
+                        }
+                        ToolbarItem(placement: .principal) {
+                            TerminalTitle(session: session)
+                        }
+                        ToolbarItem(placement: .primaryAction) {
+                            ToolsMenu(session: session)
+                        }
+                        ToolbarItem(placement: .primaryAction) {
+                            TerminalMenu(session: session)
                         }
                     }
-                    ToolbarItem(placement: .principal) {
-                        TerminalTitle(session: session)
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("文件", systemImage: "folder") {
-                            model.showsFiles = true
-                        }
-                        .disabled(session.files == nil && session.isClosed)
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("AI 助手", systemImage: "sparkles") {
-                            model.showsAssistant = true
-                        }
-                        .disabled(session.assistant == nil && session.isClosed)
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        TerminalMenu(session: session)
-                    }
-                }
+            }
+            // The terminal is dark whatever the system's appearance; what is
+            // shown over it is not.
+            .environment(\.colorScheme, .dark)
         }
-        // The terminal is dark whatever the system's appearance; what is
-        // shown over it is not.
-        .environment(\.colorScheme, .dark)
         .onAppear {
             session.surface.focusForKeyboard()
         }
