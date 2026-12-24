@@ -105,6 +105,29 @@ struct TmuxModelTests {
         #expect(model.notice == String(localized: "tmux 会话“\("train")”已结束"))
     }
 
+    @Test func aTerminalThatSwitchedUserHasThatUsersSessions() async throws {
+        let world = World()
+        let model = world.model!
+        _ = try await world.read()
+        #expect(model.read?.user == nil)
+        // `sudo -i` in the terminal, then 刷新.
+        world.sessions =
+            "@@user\n0 root\n"
+            + Self.listed.replacingOccurrences(of: "@@clients\n", with: "@@clients\n/dev/pts/3 $1\n")
+        let sessions = try await world.read()
+        #expect(model.read?.user?.name == "root")
+        model.kill(sessions[0])
+        try await waitUntil("ended") { model.notice != nil }
+        let told = world.host.commands.first { $0.contains("tmux kill-session") }
+        #expect(told?.contains("sudo -n -u \"#0\"") == true)
+
+        // Where `sudo` asks for a password: whose they are, and none of them.
+        world.sessions = "@@user\n0 root\n@@denied\n"
+        model.refresh()
+        try await waitUntil("denied") { !model.reading && model.read == nil }
+        #expect(model.unread == .failed(String(localized: "终端当前是 \("root")，登录用户无权查看它的 tmux 会话。")))
+    }
+
     @Test func aNameIsOneTmuxTakesAndNoOtherSessionHas() async throws {
         let world = World()
         let model = world.model!

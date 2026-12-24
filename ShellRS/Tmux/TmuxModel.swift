@@ -3,9 +3,10 @@ import Observation
 import ShellRSCore
 
 /// tmux beside a terminal: its host's sessions with the one the terminal is
-/// in, as the desktop's right sidebar has them, read on a channel of the
-/// terminal's own connection when the tool shows, on 刷新 and after a
-/// command.
+/// in, as the desktop's right sidebar has them: those of the user the
+/// terminal is now, another than the login after `sudo -i`. Read on a
+/// channel of the terminal's own connection when the tool shows, on 刷新 and
+/// after a command.
 ///
 /// A terminal not in tmux is attached by typing the command into it
 /// (`type`, which says why not): only the terminal can hold the session. In
@@ -21,9 +22,12 @@ final class TmuxModel {
         let current: String?
         /// The terminal's own tmux client, while it is in one.
         let client: String?
+        /// Whose sessions they are, when not the login's.
+        let user: TmuxUser?
     }
 
-    /// The host's sessions as last read; none before, and without tmux there.
+    /// The host's sessions as last read; none before, without tmux there, and
+    /// where they are not the login's to see.
     private(set) var read: Read?
     /// Why the last reading gave none.
     private(set) var unread: ToolProblem?
@@ -36,6 +40,9 @@ final class TmuxModel {
     @ObservationIgnored private let exec: HostExec
     @ObservationIgnored private let type: (String) -> String?
     @ObservationIgnored private var job: Task<Void, Never>?
+
+    /// The user the commands run as, when not the login.
+    private var uid: UInt32? { read?.user?.uid }
 
     /// tmux attaches a moment after its command is typed.
     private static let afterTyping: Duration = .seconds(1)
@@ -63,12 +70,17 @@ final class TmuxModel {
             guard !Task.isCancelled else { return }
             reading = false
             switch parsed {
-            case .success(.sessions(let version, let sessions, let current, let client)):
-                read = Read(version: version, sessions: sessions, current: current, client: client)
+            case .success(.sessions(let version, let sessions, let current, let client, let user)):
+                read = Read(
+                    version: version, sessions: sessions, current: current, client: client, user: user)
                 unread = nil
             case .success(.missing):
                 read = nil
                 unread = .missing
+            case .success(.denied(let user)):
+                // What was read before is another user's.
+                read = nil
+                unread = .failed(String(localized: "终端当前是 \(user.name)，登录用户无权查看它的 tmux 会话。"))
             case .success(.failed(let refusal)):
                 unread = .failed(String(localized: "无法列出 tmux 会话：\(Describe.tmux(refusal))"))
             case .success(.unsupported):
@@ -88,7 +100,7 @@ final class TmuxModel {
         }
         let failed = { (why: String) in String(localized: "无法连接 tmux 会话“\(session.name)”：\(why)") }
         if let client = read.client {
-            tell(tmuxSwitchCommand(client: client, id: session.id), failed: failed, done: entered)
+            tell(tmuxSwitchCommand(client: client, id: session.id, user: uid), failed: failed, done: entered)
         } else {
             enter(tmuxAttachTyped(session: session), failed: failed, done: entered)
         }
@@ -99,7 +111,7 @@ final class TmuxModel {
         guard let read else { return }
         let failed = { (why: String) in String(localized: "无法新建 tmux 会话：\(why)") }
         if let client = read.client {
-            tell(tmuxNewCommand(name: name, client: client), failed: failed, done: entered)
+            tell(tmuxNewCommand(name: name, client: client, user: uid), failed: failed, done: entered)
         } else if let command = tmuxNewTyped(name: name) {
             enter(command, failed: failed, done: entered)
         }
@@ -108,19 +120,19 @@ final class TmuxModel {
     /// The terminal out of its session, which runs on.
     func detach() {
         guard let client = read?.client else { return }
-        tell(tmuxDetachCommand(client: client), failed: { String(localized: "无法退出 tmux 会话：\($0)") })
+        tell(tmuxDetachCommand(client: client, user: uid), failed: { String(localized: "无法退出 tmux 会话：\($0)") })
     }
 
     func rename(_ session: TmuxSession, to name: String) {
         tell(
-            tmuxRenameCommand(id: session.id, name: name),
+            tmuxRenameCommand(id: session.id, name: name, user: uid),
             failed: { String(localized: "无法重命名 tmux 会话“\(session.name)”：\($0)") })
     }
 
     /// Ends `session` and every program in it.
     func kill(_ session: TmuxSession) {
         tell(
-            tmuxKillCommand(id: session.id),
+            tmuxKillCommand(id: session.id, user: uid),
             failed: { String(localized: "无法结束 tmux 会话“\(session.name)”：\($0)") }
         ) { [weak self] in
             self?.notice = String(localized: "tmux 会话“\(session.name)”已结束")

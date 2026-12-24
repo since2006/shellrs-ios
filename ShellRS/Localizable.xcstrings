@@ -8911,6 +8911,16 @@
         }
       }
     },
+    "终端当前是 %@，登录用户无权查看它的 tmux 会话。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The terminal is now %@, whose tmux sessions the login user isn’t allowed to see."
+          }
+        }
+      }
+    },
     "终端没有连接": {
       "localizations": {
         "en": {

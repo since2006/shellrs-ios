@@ -20,7 +20,7 @@ struct TmuxPane: View {
 
     var body: some View {
         let connected = session.state == .connected
-        ToolPage(title: SideTool.tmux.title, subtitle: tmux.read?.version, notice: $tmux.notice, close: close) {
+        ToolPage(title: SideTool.tmux.title, subtitle: tmux.read.map(Self.heading), notice: $tmux.notice, close: close) {
             Button("退出当前会话", systemImage: "rectangle.portrait.and.arrow.right", action: tmux.detach)
                 .disabled(!connected || tmux.read?.client == nil)
             Button("新建 tmux 会话", systemImage: "plus") { naming = Naming(session: nil) }
@@ -55,6 +55,11 @@ struct TmuxPane: View {
         }
         .asks($asked)
         .problemAlert($tmux.problem)
+    }
+
+    /// The version, and whose sessions they are when not the login's.
+    private static func heading(_ read: TmuxModel.Read) -> String {
+        [read.version, read.user?.name].compactMap(\.self).joined(separator: " · ")
     }
 
     private func entered() {
