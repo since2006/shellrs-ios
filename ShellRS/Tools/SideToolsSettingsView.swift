@@ -32,7 +32,7 @@ struct SideToolsSettingsView: View {
                     model.moveSideTool(model.orderedSideTools[index], to: to > index ? to - 1 : to)
                 }
             } footer: {
-                Text("终端旁的工具：iPhone 上在终端的「工具」菜单里，iPad 上在终端右侧的侧栏里，按这里的顺序排列。按住一行拖动可以调整顺序，关掉的不显示。")
+                Text("显示或隐藏侧栏功能，按住拖动可调整顺序。")
             }
         }
         .navigationTitle("侧栏功能")

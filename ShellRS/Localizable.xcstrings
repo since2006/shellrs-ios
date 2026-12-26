@@ -12943,12 +12943,12 @@
         }
       }
     },
-    "终端旁的工具：iPhone 上在终端的「工具」菜单里，iPad 上在终端右侧的侧栏里，按这里的顺序排列。按住一行拖动可以调整顺序，关掉的不显示。": {
+    "显示或隐藏侧栏功能，按住拖动可调整顺序。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The tools of a terminal, in this order: in its Tools menu on iPhone, in the sidebar to its right on iPad. Touch and hold a row, then drag it to change the order. Tools you turn off don’t show."
+            "value": "Show or hide the sidebar tools. Hold and drag one to reorder."
           }
         }
       }
