@@ -108,7 +108,8 @@ struct TerminalMenu: View {
     }
 }
 
-/// Reconnect or disconnect, and close: the bar's menu and a tab's.
+/// Disconnect, which closes the terminal too; for one that ended by itself,
+/// reconnect or close: the bar's menu and a tab's.
 struct TerminalActions: View {
     let session: TerminalSession
     @Environment(AppModel.self) private var model
@@ -118,13 +119,13 @@ struct TerminalActions: View {
             Button("重新连接", systemImage: "arrow.clockwise") {
                 session.start()
             }
-        } else {
-            Button("断开连接", systemImage: "bolt.slash") {
-                session.disconnect()
+            Button("关闭", systemImage: "xmark", role: .destructive) {
+                model.close(session)
             }
-        }
-        Button("关闭", systemImage: "xmark", role: .destructive) {
-            model.close(session)
+        } else {
+            Button("断开连接", systemImage: "bolt.slash", role: .destructive) {
+                model.close(session)
+            }
         }
     }
 }

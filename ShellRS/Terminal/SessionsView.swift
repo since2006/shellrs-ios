@@ -25,7 +25,7 @@ struct SessionList: View {
                 }
                 .tint(.primary)
                 .swipeActions {
-                    Button("关闭", role: .destructive) {
+                    Button(session.isClosed ? "关闭" : "断开连接", role: .destructive) {
                         model.close(session)
                     }
                 }
