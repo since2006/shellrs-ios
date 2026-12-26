@@ -773,6 +773,16 @@
         }
       }
     },
+    "传输已完成，但源文件在传输期间有变动，已保留源文件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transfer complete. The source file changed during transfer, so it wasn’t deleted"
+          }
+        }
+      }
+    },
     "丢弃续传进度": {
       "localizations": {
         "en": {
@@ -7265,6 +7275,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "A remote name has characters that can’t be shown reliably, so the operation stopped"
+          }
+        }
+      }
+    },
+    "主机的编码格式无法表示「%@」中的某些字符，无法使用这个名称": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The host’s encoding can’t represent some characters in “%@”, so this name can’t be used"
           }
         }
       }
