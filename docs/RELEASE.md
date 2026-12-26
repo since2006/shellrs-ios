@@ -3,7 +3,8 @@
 构建和测试工作流都跑在 GitHub 托管的 `xcode-27` runner 上（Apple 芯片，macOS 27，默认 Xcode 27.1，带 Rust）。
 
 - `.github/workflows/ci.yml`：手动运行（Actions → ci → Run workflow）和推 `v*` tag 时编核心、编 App，在 iPhone 模拟器上跑测试；推 `main` 和 PR 不跑。不要 secrets，fork 里也能跑。
-- `.github/workflows/release.yml`：推 `v*` tag，或在 Actions 页手动运行时，编 Release、签名、上传到 App Store Connect，构建随后出现在 TestFlight。提交审核仍在 App Store Connect 里手动点。只在 `since2006/shellrs-ios` 里跑，fork 不会跑。
+- `.github/workflows/release.yml`：推 `v*` tag，或在 Actions 页手动运行时，编 Release、签名、上传到 App Store Connect，构建随后出现在 TestFlight；推 tag 时，在 GitHub 上批准后再自动提交审核，通过后自动上架。只在 `since2006/shellrs-ios` 里跑，fork 不会跑。
+- `.github/workflows/app-store-status.yml`：手动运行，只读：App Store 上各版本的状态、最近几个构建和它们的加密合规回答。也用来确认 API 密钥还能用。
 
 ## 核心
 
@@ -22,7 +23,7 @@
 ## 一次性设置
 
 1. **App Store Connect API 密钥**：「用户和访问 › 集成 › App Store Connect API」，新建一个团队密钥，角色选 **Admin**。自动签名要在云端创建、取用分发证书，App Manager 角色不够。下载 `.p8` 文件，它只能下载一次。
-2. **GitHub**：仓库的 Settings › Environments 新建 `app-store`。「Deployment branches and tags」选 Selected，只加分支 `main` 和 tag `v*`：别的分支上改过的工作流就拿不到这些值。也可以加 Required reviewers，每次上传前要人点一下批准。下面这些都加在这个 environment 里，不要加在仓库级：
+2. **GitHub**：仓库的 Settings › Environments 新建 `app-store`。「Deployment branches and tags」选 Selected，只加分支 `main` 和 tag `v*`：别的分支上改过的工作流就拿不到这些值。这里不加 Required reviewers：上传到 TestFlight 不用批准。下面这些都加在这个 environment 里，不要加在仓库级：
 
    | 名称 | 类型 | 内容 |
    | --- | --- | --- |
@@ -36,7 +37,8 @@
 
    仓库里只有 Google 的测试 ID（见 [广告与去除广告](ADS.md#真实-id-不进仓库)），App Store 构建的真实 ID 只从这三个 Secret 来。ID 本身算不上秘密，发布的 App 里读得到；用 Secret 是因为仓库公开后谁都能看 Actions 的运行日志，Secret 在日志里显示成 `***`。没设、格式不对或还是测试 ID 时，工作流在构建前就失败。
 
-3. App Store Connect 里已有 Bundle ID 为 `com.shellrs.ios` 的 App 记录。
+3. **送审的批准**：再建一个 environment `app-store-review`，Required reviewers 加 since2006，「Deployment branches and tags」同上，不放任何 Secret。它只管批准：GitHub 的 Secret 读不回来，不能抄到第二个 environment 里，所以送审那一步批准后仍用 `app-store` 的密钥。
+4. App Store Connect 里已有 Bundle ID 为 `com.shellrs.ios` 的 App 记录。
 
 ## 发一个版本
 
@@ -49,9 +51,12 @@
    - `xcodebuild archive` 自动签名：`-allowProvisioningUpdates` 加 API 密钥；同时把真实的 AdMob ID 作为构建参数传进去，archive 后再核对 Info.plist；
    - `xcodebuild -exportArchive` 用 `Config/ExportOptions.plist`（`method = app-store-connect`、`destination = upload`），导出时直接上传；
    - dSYM 存为这次运行的 artifact。
-4. 处理完成后（通常十几分钟），构建出现在 TestFlight。在 App Store Connect 的版本页选这个构建，从 `notes` 构件取对应语言的说明，去掉 Markdown 标记后填写，提交审核。
+4. 处理完成后（通常十几分钟），构建出现在 TestFlight，可以先装上试。没问题就在这次运行的页面点「Review deployments」，勾 `app-store-review` 批准。
+5. 批准后 `scripts/app-store.py submit`（只用 Python 标准库和 openssl，密钥不经过第三方 Action）等苹果处理完构建，然后：建这个版本（已有正在准备的就用那个，版本号不同就改名），设成通过审核后自动上架，选上构建，按商店页面的语言填「此版本的新增内容」（`zh-*` 用中文日志，其他用英文，Markdown 转成纯文本，最多 4000 字），提交审核。截图、描述等沿用上一版，要改先在 App Store Connect 里改好再批准。
 
-同一版本要再上传一次（例如修了问题），在 Actions 页手动运行 `release`，或删掉 tag 重推。
+要人处理的情况它会停下，不提交，日志里说明原因：上一个版本还在审核；上次审核有问题没回复；App Store Connect 里有放着别的内容（例如内购）的草稿提交；构建没回答加密合规问题。处理好后点「Re-run failed jobs」，从停下的地方接着做；已经用这个构建送审的不会重复提交。被拒后在 App Store Connect 里看原因、回复。
+
+同一版本要再上传一次（例如修了问题），在 Actions 页手动运行 `release`：默认只上传，勾上 `submit` 才接着送审。
 
 ## 上架后同步更新日志
 
