@@ -54,6 +54,7 @@ struct RootView: View {
                 model.updateLayout(layout)
             }
         }
+        .modifier(OpenTerminalPrompt())
         .environment(\.wideWindow, model.isWide)
         .sheet(
             item: Binding(

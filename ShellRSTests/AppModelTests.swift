@@ -53,6 +53,47 @@ struct AppModelTests {
         #expect(model.sessions.map(\.host.name) == ["b"])
     }
 
+    /// A tap on a host with terminals open already asks: one of them, or
+    /// another.
+    @Test func aHostWithATerminalOpenAsksBeforeOpeningAnother() async throws {
+        let terminals = try await open("web", "db")
+        let web = terminals[0].host
+        try model.openTerminal(on: web)
+        #expect(model.askingToOpen?.id == web.id)
+        #expect(model.sessions.count == 2)
+        model.askingToOpen = nil
+
+        // A disconnected one still in the list counts, until it is closed.
+        try await waitUntil("the terminal closes") { terminals[0].isClosed }
+        try model.openTerminal(on: web)
+        #expect(model.askingToOpen?.id == web.id)
+        model.askingToOpen = nil
+        // Another one, as 新开终端 does: both are offered from then on.
+        try model.connect(web)
+        #expect(model.sessions(on: web).map(\.id) == [terminals[0].id, model.sessions[2].id])
+        for session in model.sessions(on: web) {
+            model.close(session)
+        }
+        try model.openTerminal(on: web)
+        #expect(model.askingToOpen == nil, "none open: it connects at once")
+        #expect(model.sessions(on: web).count == 1)
+    }
+
+    /// A host turned to Telnet with its terminal open says it can't connect,
+    /// rather than asks.
+    @Test func aTelnetHostIsNotAskedAbout() async throws {
+        let id = try await open("router")[0].host.id
+        let store = test.core.store()
+        var telnet = draft(name: "router")
+        telnet.protocol = .telnet(userPrompt: "", passwordPrompt: "")
+        try await store.updateHost(id: id, draft: telnet, password: .keep, proxyPassword: .keep)
+        #expect(throws: StoreError.self) {
+            try model.openTerminal(on: try #require(store.host(id: id)))
+        }
+        #expect(model.askingToOpen == nil)
+        #expect(model.sessions.count == 1)
+    }
+
     @Test func aWideWindowsTerminalsPageIsTheirListUntilOneIsShown() async throws {
         model.updateLayout(AppLayout(width: 1200, regular: true))
         let terminals = try await open("a", "b")

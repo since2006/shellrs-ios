@@ -13912,6 +13912,56 @@
           }
         }
       }
+    },
+    "“%@”已有打开的终端": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” already has a terminal open"
+          }
+        }
+      }
+    },
+    "进入已打开的终端，还是新开一个？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to an open terminal, or open a new one?"
+          }
+        }
+      }
+    },
+    "进入已打开的终端": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to open terminal"
+          }
+        }
+      }
+    },
+    "进入终端 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to terminal %@"
+          }
+        }
+      }
+    },
+    "新开终端": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open new terminal"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -92,7 +92,7 @@ struct HostStatusView: View {
 
     private func openTerminal() {
         do {
-            try model.connect(monitor.host)
+            try model.openTerminal(on: monitor.host)
         } catch {
             model.hostListState.failure = Describe.store(error)
         }

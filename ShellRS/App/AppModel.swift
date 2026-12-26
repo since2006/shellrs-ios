@@ -409,6 +409,26 @@ final class AppModel {
         session.start()
     }
 
+    /// The host a terminal is wanted on that has some open already, until the
+    /// user chose one of them or another.
+    var askingToOpen: Host?
+
+    /// The terminals open on `host`, the disconnected ones too, in the list's
+    /// order.
+    func sessions(on host: Host) -> [TerminalSession] {
+        sessions.filter { $0.host.id == host.id }
+    }
+
+    /// Opens a terminal on `host`, as a tap on it in the hosts does. One with
+    /// terminals open already asks first, through `askingToOpen`.
+    func openTerminal(on host: Host) throws {
+        if host.isSsh, !sessions(on: host).isEmpty {
+            askingToOpen = host
+        } else {
+            try connect(host)
+        }
+    }
+
     /// The app came back to the foreground: the connections may have died
     /// while it was away, and sync may be due.
     func cameForward() {

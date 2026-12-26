@@ -180,7 +180,7 @@ struct StatusList: View {
 
     private func connect(_ host: Host) {
         do {
-            try model.connect(host)
+            try model.openTerminal(on: host)
         } catch {
             model.hostListState.failure = Describe.store(error)
         }
@@ -309,7 +309,7 @@ struct HostStatusCard: View {
             }
             CardButton(title: "打开终端", systemImage: "terminal") {
                 do {
-                    try model.connect(monitor.host)
+                    try model.openTerminal(on: monitor.host)
                 } catch {
                     model.hostListState.failure = Describe.store(error)
                 }
