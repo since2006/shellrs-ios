@@ -304,7 +304,7 @@ def status(connect, _):
         print(f"  {about['version']}: {about['processingState']}, "
               f"usesNonExemptEncryption {about.get('usesNonExemptEncryption')}")
     print("encryption declarations:")
-    for one in connect.get(f"/v1/apps/{app}/appEncryptionDeclarations", limit=10):
+    for one in connect.get("/v1/appEncryptionDeclarations", **{"filter[app]": app, "limit": 10}):
         about = one["attributes"]
         print("  " + ", ".join(f"{name} {about.get(name)}" for name in (
             "createdDate", "appEncryptionDeclarationState", "exempt", "containsProprietaryCryptography",
