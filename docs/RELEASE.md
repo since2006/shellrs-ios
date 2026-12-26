@@ -40,6 +40,10 @@
 3. **送审的批准**：再建一个 environment `app-store-review`，Required reviewers 加 since2006，「Deployment branches and tags」同上，不放任何 Secret。它只管批准：GitHub 的 Secret 读不回来，不能抄到第二个 environment 里，所以送审那一步批准后仍用 `app-store` 的密钥。
 4. App Store Connect 里已有 Bundle ID 为 `com.shellrs.ios` 的 App 记录。
 
+## 加密合规
+
+`Config/Info.plist` 的 `ITSAppUsesNonExemptEncryption` 是 `NO`（不需要向苹果提交加密文件），上传的构建不会再问。依据是 2026-12-26 在 App Store Connect 走的问卷：不要求提交文件。App 自带标准加密算法（核心里的 russh、aws-lc 等），在法国上架。换用非标准的加密算法，或苹果改了要求时，重新走一遍问卷；要文件时改成 `YES`，并把苹果给的代码写进 `ITSEncryptionExportComplianceCode`。
+
 ## 发一个版本
 
 1. 改 `Config/ShellRS.xcconfig` 的 `MARKETING_VERSION`（例如 `1.1`）。在 [CHANGELOG.md](../CHANGELOG.md) 和 [CHANGELOG.zh.md](../CHANGELOG.zh.md) 顶部分别用英文、中文写好 `## [1.1]`，送审前不填日期。两份日志与版本号一起提交到 `main`。
