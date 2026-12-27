@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The first line of a page: its title, and at its end two icons at most.
 struct PageHeader<Actions: View>: View {
@@ -38,6 +39,7 @@ struct PageHeader<Actions: View>: View {
         .padding(.leading, lead == nil ? Space.x20 : Space.x4)
         .padding(.trailing, Space.x8)
         .frame(minHeight: Dimens.header)
+        .clearOfWindowControls(.leading)
     }
 
     private var style: TypeStyle {
@@ -194,5 +196,32 @@ struct ScrollEdge: View {
         Palette.line
             .frame(height: 1)
             .opacity(shown ? 1 : 0)
+    }
+}
+
+extension View {
+    /// Keeps the swipe from the screen's edge back to the page under, which a
+    /// stack drops along with the system's navigation bar. On the stack's
+    /// first page, which is there as long as it is.
+    func swipesBack() -> some View {
+        background(SwipesBack().frame(width: 0, height: 0).accessibilityHidden(true))
+    }
+}
+
+private struct SwipesBack: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Asked { Asked() }
+
+    func updateUIViewController(_ asked: Asked, context: Context) {}
+
+    final class Asked: UIViewController, UIGestureRecognizerDelegate {
+        override func viewIsAppearing(_ animated: Bool) {
+            super.viewIsAppearing(animated)
+            navigationController?.interactivePopGestureRecognizer?.delegate = self
+        }
+
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            // The first page has none under it: the stack would hang.
+            (navigationController?.viewControllers.count ?? 0) > 1
+        }
     }
 }

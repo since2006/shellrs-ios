@@ -7,46 +7,53 @@ enum ProcessOrder: Hashable {
     case memory
 }
 
-/// The figures' columns: as wide as 「157.1%」 and 「5.96 GB」.
-private let cpuWidth: CGFloat = 64
-private let memoryWidth: CGFloat = 76
+/// The figures' columns: as wide as 「157.1%」 and 「5.96 GB」, wider with
+/// larger text.
+private enum ProcessColumn {
+    static func cpu(_ scale: CGFloat) -> CGFloat { 52 * min(max(scale, 1), 1.6) }
+    static func memory(_ scale: CGFloat) -> CGFloat { 68 * min(max(scale, 1), 1.6) }
+}
 
-/// A table of processes' headings: CPU and 内存 choose which sorts it.
+/// A table of processes' headings, over it: CPU and 内存 choose which sorts
+/// it.
 struct ProcessHeadings: View {
     @Binding var order: ProcessOrder
+    @Environment(\.typeScale) private var scale
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text("名称")
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            sort(.cpu, Text(verbatim: "CPU"))
-                .frame(width: cpuWidth, alignment: .trailing)
-            sort(.memory, Text("内存"))
-                .frame(width: memoryWidth, alignment: .trailing)
+        VStack(spacing: 0) {
+            HStack(spacing: Space.x12) {
+                Text("名称")
+                    .type(.note, Palette.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                sort(.cpu, "CPU", width: ProcessColumn.cpu(scale))
+                sort(.memory, String(localized: "内存"), width: ProcessColumn.memory(scale))
+            }
+            .padding(.horizontal, Space.x20)
+            Palette.line
+                .frame(height: 1)
+                .padding(.horizontal, Space.x8)
         }
-        .font(.footnote.weight(.semibold))
-        .textCase(nil)
     }
 
-    /// A heading that sorts by its column: the one sorting in the tint,
-    /// with its arrow.
-    private func sort(_ column: ProcessOrder, _ title: Text) -> some View {
+    /// A heading that sorts by its column: the one sorting has the arrow.
+    private func sort(_ column: ProcessOrder, _ title: String, width: CGFloat) -> some View {
         let active = order == column
         return Button {
             order = column
         } label: {
-            HStack(spacing: 2) {
-                title
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
-                    .opacity(active ? 1 : 0)
+            HStack(spacing: 3) {
+                if active {
+                    LucideIcon(.arrowDown, size: 13, color: Palette.accent, weight: 2.5)
+                }
+                Text(title).type(.note, active ? Palette.text : Palette.textMuted)
             }
-            .foregroundStyle(active ? Color.accentColor : Color.secondary)
-            .frame(minHeight: 28)
-            .contentShape(Rectangle())
+            .lineLimit(1)
+            .fixedSize()
+            .frame(width: width, alignment: .trailing)
+            .frame(minHeight: Dimens.touch)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle(radius: Radius.sm))
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityHint(Text("按此列从大到小排列"))
     }
@@ -61,32 +68,32 @@ struct ProcessRow: View {
     let cpu: Double?
     let memory: UInt64
     let order: ProcessOrder
+    @Environment(\.typeScale) private var scale
 
     var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: Space.x12) {
+            VStack(alignment: .leading, spacing: Space.x2) {
                 Text(verbatim: name)
-                    .lineLimit(1)
+                    .type(.item)
                 Text(verbatim: details)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .type(.data, Palette.textMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             figure(cpu.map(StatusFormat.percent) ?? "—", sorting: order == .cpu)
-                .frame(width: cpuWidth, alignment: .trailing)
+                .frame(width: ProcessColumn.cpu(scale), alignment: .trailing)
             figure(StatusFormat.bytes(memory), sorting: order == .memory)
-                .frame(width: memoryWidth, alignment: .trailing)
+                .frame(width: ProcessColumn.memory(scale), alignment: .trailing)
         }
+        .lineLimit(1)
+        .padding(.horizontal, Space.x20)
+        .padding(.vertical, Space.x6)
+        .frame(minHeight: Dimens.row)
         .accessibilityElement(children: .combine)
     }
 
     private func figure(_ value: String, sorting: Bool) -> some View {
         Text(verbatim: value)
-            .font(.subheadline.weight(sorting ? .semibold : .regular))
-            .foregroundStyle(sorting ? Color.primary : Color.secondary)
-            .monospacedDigit()
-            .lineLimit(1)
+            .type(.data, sorting ? Palette.text : Palette.textMuted)
             .minimumScaleFactor(0.8)
     }
 }

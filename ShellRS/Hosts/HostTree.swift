@@ -23,6 +23,26 @@ struct HostTree: Equatable {
         hosts.count + branches.reduce(0) { $0 + $1.tree.count }
     }
 
+    /// Hosts of one group, which `path` names: 「生产 / 数据库」, `nil` for
+    /// those in none.
+    struct Section: Equatable, Identifiable {
+        let path: String?
+        let hosts: [Host]
+
+        var id: UInt64 { hosts[0].id }
+    }
+
+    /// The hosts by the group they are in, in the tree's order; those in none
+    /// last.
+    var sections: [Section] { sections(in: nil) }
+
+    private func sections(in path: String?) -> [Section] {
+        let under = branches.flatMap { branch in
+            branch.tree.sections(in: path.map { "\($0) / \(branch.group.name)" } ?? branch.group.name)
+        }
+        return hosts.isEmpty ? under : under + [Section(path: path, hosts: hosts)]
+    }
+
     /// The tree of `groups` and `hosts`, each in the store's order. A query
     /// keeps the hosts it matches and the groups it matches with all that is
     /// in them, and drops the groups left with neither.

@@ -26,12 +26,15 @@ struct FactRow: View {
     let label: String
     let value: String
     var mono = false
+    /// Selected by holding it.
+    var copies = false
     @Environment(\.largeText) private var large
 
-    init(_ label: String, _ value: String, mono: Bool = false) {
+    init(_ label: String, _ value: String, mono: Bool = false, copies: Bool = false) {
         self.label = label
         self.value = value
         self.mono = mono
+        self.copies = copies
     }
 
     var body: some View {
@@ -47,6 +50,7 @@ struct FactRow: View {
             Text(value)
                 .type(mono ? .dataLg : .body, Palette.textMuted)
                 .multilineTextAlignment(stacks ? .leading : .trailing)
+                .selectable(copies)
                 .frame(maxWidth: .infinity, alignment: stacks ? .leading : .trailing)
         }
         .padding(.horizontal, Space.x16)
@@ -117,5 +121,133 @@ struct PressRow<Content: View>: View {
                 .frame(maxWidth: .infinity, minHeight: Dimens.rowSetting)
         }
         .buttonStyle(PressStyle(radius: 0))
+    }
+}
+
+extension View {
+    @ViewBuilder
+    fileprivate func selectable(_ on: Bool) -> some View {
+        if on {
+            textSelection(.enabled)
+        } else {
+            self
+        }
+    }
+}
+
+/// A card of readings: its `title` with `note` beside it, and how it is now
+/// at the end, marked when `alert`.
+struct ReadingCard<Content: View>: View {
+    let title: String
+    var note: String?
+    var value: String?
+    var alert = false
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+        VStack(alignment: .leading, spacing: Space.x12) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.x8) {
+                Text(title)
+                    .type(.itemStrong)
+                    .layoutPriority(1)
+                Text(note ?? "")
+                    .type(.note, Palette.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let value {
+                    HStack(spacing: Space.x6) {
+                        if alert {
+                            LucideIcon(
+                                .triangleAlert, size: 14, color: Palette.danger,
+                                weight: Lucide.Weight.strong)
+                        }
+                        Text(value).type(.figureStrong)
+                    }
+                    .fixedSize()
+                }
+            }
+            .lineLimit(1)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            content
+        }
+        .padding(Space.x16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.chrome, in: shape)
+        .overlay { shape.strokeBorder(Palette.line).allowsHitTesting(false) }
+    }
+}
+
+extension TypeStyle {
+    /// `dataLg` where it is what a card or a ring is about.
+    static let figureStrong = TypeStyle(size: 14, line: 20, weight: .bold, mono: true)
+}
+
+/// A figure of a `FigureGrid`: its name, what it is, and whether it is worth
+/// a second look.
+struct Figure {
+    let name: String
+    let value: String
+    var alert = false
+
+    init(_ name: String, _ value: String, alert: Bool = false) {
+        self.name = name
+        self.value = value
+        self.alert = alert
+    }
+}
+
+/// Figures side by side, their names over them: three in a row, one by
+/// itself, else two; three one under another when the text is large.
+struct FigureGrid: View {
+    let figures: [Figure]
+    @Environment(\.largeText) private var large
+
+    init(_ figures: Figure...) {
+        self.figures = figures
+    }
+
+    init(_ figures: [Figure]) {
+        self.figures = figures
+    }
+
+    var body: some View {
+        let columns =
+            switch figures.count {
+            case 1: 1
+            case 3: large ? 1 : 3
+            default: 2
+            }
+        VStack(spacing: Space.x12) {
+            ForEach(Array(stride(from: 0, to: figures.count, by: columns)), id: \.self) { first in
+                HStack(alignment: .top, spacing: Space.x12) {
+                    ForEach(first..<first + columns, id: \.self) { index in
+                        if figures.indices.contains(index) {
+                            figure(figures[index])
+                        } else {
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func figure(_ figure: Figure) -> some View {
+        VStack(alignment: .leading, spacing: Space.x2) {
+            Text(figure.name).type(.note, Palette.textMuted)
+            HStack(spacing: Space.x6) {
+                Text(figure.value)
+                    .type(.dataLg)
+                    .minimumScaleFactor(0.8)
+                if figure.alert {
+                    LucideIcon(
+                        .triangleAlert, size: 14, color: Palette.warn, weight: Lucide.Weight.strong)
+                }
+            }
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }

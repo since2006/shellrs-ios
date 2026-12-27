@@ -1,68 +1,43 @@
 import Charts
 import ShellRSCore
 import SwiftUI
-import UIKit
 
-/// How full or busy something is, as the desktop's 系统监控 colours it:
-/// green, orange from 70%, red from 90%, by the core's levels.
+/// How full or busy something is, by the core's levels, the desktop's: high
+/// from 70%, critical from 90%.
 enum Severity {
     case normal
     case high
     case critical
 
-    init(percent: Double) {
-        switch loadLevel(percent: percent) {
+    init(percent: Double?) {
+        switch loadLevel(percent: percent ?? 0) {
         case .normal: self = .normal
         case .high: self = .high
         case .critical: self = .critical
         }
     }
 
-    var color: Color {
+    /// Of a ring, a bar or a line that shows it.
+    var mark: Color {
         switch self {
-        case .normal: .green
-        case .high: .orange
-        case .critical: .red
+        case .normal: Palette.okMark
+        case .high: Palette.warnMark
+        case .critical: Palette.dangerMark
+        }
+    }
+
+    /// Of the words that say it, beside others as muted as a normal one's.
+    var words: Color {
+        switch self {
+        case .normal: Palette.textMuted
+        case .high: Palette.warn
+        case .critical: Palette.danger
         }
     }
 }
 
-/// The track a share fills, the same under every meter, ring and core.
-private let track = Color.secondary.opacity(0.16)
-
-/// A share as a ring, as the desktop's 系统监控 leads with the CPU and the
-/// memory: the arc coloured by how full it is, the figure inside.
-struct RingGauge: View {
-    /// 0 to 100; `nil` until known.
-    let percent: Double?
-    var diameter: CGFloat = 56
-    var lineWidth: CGFloat = 6
-
-    var body: some View {
-        ZStack {
-            RingArc(percent: percent, lineWidth: lineWidth)
-            HStack(alignment: .firstTextBaseline, spacing: 1) {
-                Text(verbatim: percent.map { String(Int($0.rounded())) } ?? "—")
-                    .font(.system(size: diameter * 0.3, weight: .semibold, design: .rounded))
-                    // Digits roll rather than two figures crossfading.
-                    .contentTransition(.numericText(value: percent ?? 0))
-                    .animation(.snappy, value: percent.map { Int($0.rounded()) })
-                if percent != nil {
-                    Text(verbatim: "%")
-                        .font(.system(size: diameter * 0.15, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.5)
-            .padding(.horizontal, lineWidth + 3)
-        }
-        .frame(width: diameter, height: diameter)
-        .accessibilityElement(children: .ignore)
-        .accessibilityValue(Text(verbatim: percent.map(StatusFormat.percent) ?? "—"))
-    }
-}
+/// How big a ring is, everywhere.
+let ringSize: CGFloat = 56
 
 /// A share's track and the arc of it filled, from the top, in the colour
 /// of how full it is.
@@ -75,88 +50,97 @@ struct RingArc: View {
         let share = min(max((percent ?? 0) / 100, 0), 1)
         ZStack {
             Circle()
-                .stroke(track, lineWidth: lineWidth)
+                .stroke(Palette.track, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: share)
                 .stroke(
-                    Severity(percent: percent ?? 0).color,
+                    Severity(percent: percent).mark,
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
                 .animation(.easeInOut(duration: 0.5), value: share)
         }
+        .padding(lineWidth / 2)
         .accessibilityHidden(true)
     }
 }
 
-/// A ring with its name under it, one of the figures a host's card leads
-/// with; a red one is marked as well, not by its colour alone. Always as
-/// wide as its ring, so the rings of every card line up.
-struct RingTile: View {
-    let title: String
+/// A share as a ring, the figure in it.
+private struct RingGauge: View {
+    /// 0 to 100; `nil` until known.
     let percent: Double?
-    var diameter: CGFloat = 56
-    /// Tapping it shows something else in its place: say so.
-    var swaps = false
 
     var body: some View {
-        VStack(spacing: 6) {
-            // The ring as thick for its size as at 56 points.
-            RingGauge(percent: percent, diameter: diameter, lineWidth: diameter * 6 / 56)
-            TileLabel(
-                title: Text(verbatim: title), critical: Severity(percent: percent ?? 0) == .critical,
-                swaps: swaps)
-                .frame(width: diameter + 8)
+        ZStack {
+            RingArc(percent: percent, lineWidth: ringSize * 6 / 56)
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(verbatim: percent.map { String(Int($0.rounded())) } ?? "—")
+                    .type(.figureStrong)
+                    // Digits roll rather than two figures crossfading.
+                    .contentTransition(.numericText(value: percent ?? 0))
+                    .animation(.snappy, value: percent.map { Int($0.rounded()) })
+                if percent != nil {
+                    Text(verbatim: "%")
+                        .type(TypeStyle(size: 9, line: 20, weight: .regular, mono: true), Palette.textMuted)
+                }
+            }
+            .fixedSize()
         }
-        .frame(width: diameter)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: title))
-        .accessibilityValue(Text(verbatim: percent.map(StatusFormat.percent) ?? "—"))
+        .frame(width: ringSize, height: ringSize)
+        // Never past the ring, however large the system's text is.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
-/// The load over the last one, five and fifteen minutes as three rings
-/// one inside the other, the last minute outermost, each the load's share
-/// of the cores: as big as a `RingTile`'s ring, the figures only for
-/// VoiceOver.
+/// A ring with its name under it; a critical one is marked as well, not by
+/// its colour alone. As wide as its ring, so that the rings of every card
+/// line up; its name may take `room`, centred under it.
+struct RingTile: View {
+    let title: String
+    let percent: Double?
+    let room: CGFloat
+
+    var body: some View {
+        Tile(
+            title: title, value: percent.map(StatusFormat.percent) ?? "—",
+            severity: Severity(percent: percent), room: room
+        ) {
+            RingGauge(percent: percent)
+        }
+    }
+}
+
+/// The load over the last one, five and fifteen minutes as three rings one
+/// inside the other, the last minute outermost, each the load's share of the
+/// cores: as big as a `RingTile`'s ring, the figures only for VoiceOver.
 struct LoadTile: View {
     let load: LoadAverage?
     /// The host's cores; 0 when unknown, and the rings stay empty.
     let cores: Int
-    var diameter: CGFloat = 56
-    var swaps = false
+    let room: CGFloat
 
-    /// 5 points at 56, as thick for its size at another.
-    private var lineWidth: CGFloat { diameter * 5 / 56 }
-    /// Between one ring and the next inside it.
-    private static let gap: CGFloat = 2
+    private static let lineWidth = ringSize * 5 / 56
 
     var body: some View {
         let values = load.map { [$0.one, $0.five, $0.fifteen] }
-        VStack(spacing: 6) {
+        let said = values.map {
+            String(
+                localized:
+                    "1 分钟 \(StatusFormat.load($0[0]))，5 分钟 \(StatusFormat.load($0[1]))，15 分钟 \(StatusFormat.load($0[2]))"
+            )
+        }
+        Tile(
+            title: String(localized: "负载"), value: said ?? "—",
+            severity: Severity(percent: values.flatMap { share($0[0]) }), room: room
+        ) {
             ZStack {
                 ForEach(0..<3, id: \.self) { index in
-                    let size = diameter - 2 * CGFloat(index) * (lineWidth + Self.gap)
-                    RingArc(percent: values.flatMap { share($0[index]) }, lineWidth: lineWidth)
-                        .frame(width: size, height: size)
+                    RingArc(percent: values.flatMap { share($0[index]) }, lineWidth: Self.lineWidth)
+                        .padding(CGFloat(index) * (Self.lineWidth + 2))
                 }
             }
-            .frame(width: diameter, height: diameter)
-            TileLabel(
-                title: Text("负载"),
-                critical: Severity(percent: values.flatMap { share($0[0]) } ?? 0) == .critical,
-                swaps: swaps)
-                .frame(width: diameter + 8)
+            .frame(width: ringSize, height: ringSize)
         }
-        .frame(width: diameter)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("负载"))
-        .accessibilityValue(
-            values.map {
-                Text(
-                    "1 分钟 \(StatusFormat.load($0[0]))，5 分钟 \(StatusFormat.load($0[1]))，15 分钟 \(StatusFormat.load($0[2]))"
-                )
-            } ?? Text(verbatim: "—"))
     }
 
     /// The load as a share of the cores: 100% when each has a task.
@@ -165,33 +149,33 @@ struct LoadTile: View {
     }
 }
 
-/// The name under a tile: a red one marked, and one that swaps for
-/// another on a tap with a mark of that.
-private struct TileLabel: View {
-    let title: Text
-    let critical: Bool
-    let swaps: Bool
+private struct Tile<Ring: View>: View {
+    let title: String
+    let value: String
+    let severity: Severity
+    let room: CGFloat
+    @ViewBuilder let ring: Ring
 
     var body: some View {
-        HStack(spacing: 3) {
-            if critical {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.red)
-                    .imageScale(.small)
+        VStack(spacing: Space.x6) {
+            ring
+            HStack(spacing: 3) {
+                if severity == .critical {
+                    LucideIcon(
+                        .triangleAlert, size: 12, color: Palette.danger, weight: Lucide.Weight.strong)
+                }
+                Text(verbatim: title)
+                    .type(.note, Palette.textMuted)
+                    .lineLimit(1)
+                    // 「Memory」 and the like: a little smaller rather than cut.
+                    .minimumScaleFactor(0.8)
             }
-            title
-                .lineLimit(1)
-                // 「Memory」 and the like: a little smaller rather than cut.
-                .minimumScaleFactor(0.8)
-                .truncationMode(.middle)
-            if swaps {
-                Image(systemName: "arrow.left.arrow.right")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-            }
+            .frame(width: room)
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .frame(width: ringSize)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityValue(Text(verbatim: value))
     }
 }
 
@@ -235,9 +219,38 @@ struct Flip<Front: View, Back: View>: View, Animatable {
     }
 }
 
-/// A tile that is a button: dimmed while pressed, nothing else, so it
-/// looks the same as the tiles beside it.
-struct TileButtonStyle: ButtonStyle {
+/// A tile that a tap turns over, with all the others. One with no back stays
+/// as it is and turns the others.
+struct TurningTile<Front: View, Back: View>: View {
+    @Binding var turned: Bool
+    /// Whether it has a back.
+    var turns = true
+    @ViewBuilder let front: Front
+    @ViewBuilder let back: Back
+
+    var body: some View {
+        Button {
+            turned.toggle()
+        } label: {
+            if turns {
+                Flip(showsBack: turned) {
+                    front
+                } back: {
+                    back
+                }
+                .animation(.easeInOut(duration: 0.5), value: turned)
+            } else {
+                front
+            }
+        }
+        .buttonStyle(TileButtonStyle())
+        .accessibilityHint(
+            turned ? Text("轻点改为显示 CPU、内存和磁盘空间") : Text("轻点改为显示负载、交换空间和磁盘繁忙程度"))
+    }
+}
+
+/// Dimmed and a little smaller while pressed, nothing else.
+private struct TileButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .contentShape(Rectangle())
@@ -252,61 +265,84 @@ struct TileButtonStyle: ButtonStyle {
 struct ThinMeter: View {
     /// 0 to 100; `nil` until known.
     let percent: Double?
-    var height: CGFloat = 6
     var fill: Color?
+
+    private static let height: CGFloat = 4
 
     var body: some View {
         let share = min(max((percent ?? 0) / 100, 0), 1)
         Capsule()
-            .fill(track)
+            .fill(Palette.track)
             .overlay(alignment: .leading) {
                 GeometryReader { proxy in
                     Capsule()
-                        .fill(fill ?? Severity(percent: percent ?? 0).color)
+                        .fill(fill ?? Severity(percent: percent).mark)
                         // A sliver still shows as a dot.
-                        .frame(width: share > 0 ? max(height, proxy.size.width * share) : 0)
+                        .frame(width: share > 0 ? max(Self.height, proxy.size.width * share) : 0)
                 }
             }
-            .frame(height: height)
+            .frame(height: Self.height)
             .animation(.easeInOut(duration: 0.5), value: share)
             .accessibilityHidden(true)
     }
 }
 
-/// A figure as a tile: its name small above, the value below, and a mark
-/// when it is worth a second look.
-struct StatTile: View {
-    let title: LocalizedStringKey
-    let value: String
-    var note = false
+/// A share as a row of a list of them: its name, how much of what and the
+/// percentage at its end, or under it where a long one leaves no room, and a
+/// bar coloured by how full it is.
+struct MeterRow: View {
+    let title: String
+    /// 0 to 100; `nil` until known.
+    let percent: Double?
+    /// 「3.1 / 9.2 GB」.
+    let detail: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            HStack(spacing: 4) {
-                Text(verbatim: value)
-                    .font(.body.weight(.semibold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                if note {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                        .font(.caption)
+        VStack(alignment: .leading, spacing: Space.x8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.x12) {
+                    name
+                    Spacer(minLength: 0)
+                    figures
+                }
+                VStack(alignment: .leading, spacing: Space.x2) {
+                    name
+                    figures
                 }
             }
+            ThinMeter(percent: percent)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityValue(Text(verbatim: "\(share) \(detail)"))
+    }
+
+    private var share: String { percent.map(StatusFormat.percent) ?? "—" }
+
+    private var name: some View {
+        Text(verbatim: title)
+            .type(.dataLg)
+            .lineLimit(1)
+            .truncationMode(.middle)
+    }
+
+    private var figures: some View {
+        HStack(spacing: Space.x4) {
+            if Severity(percent: percent) == .critical {
+                LucideIcon(
+                    .triangleAlert, size: 14, color: Palette.danger, weight: Lucide.Weight.strong)
+            }
+            Text(verbatim: "\(detail) · \(share)")
+                .type(.data, Palette.textMuted)
+                .lineLimit(1)
+        }
     }
 }
 
-/// Each core's load as a thin column filled from the bottom, as the
-/// desktop draws them: as many to a row as fit, the rows evenly filled, so
-/// a hundred cores take a few rows. A tap on one says which and how busy.
+/// Each core's load as a column filled from the bottom, as the desktop draws
+/// them: as many to a row as fit, the rows evenly filled, so a hundred cores
+/// take a few rows. A tap on one says which and how busy; again, the
+/// busiest.
 struct CoreBars: View {
     /// 0 to 100 each.
     let cores: [Double]
@@ -314,16 +350,19 @@ struct CoreBars: View {
     @State private var selected: Int?
 
     private nonisolated static let gap: CGFloat = 3
+    /// Between the columns of a few cores, which all have their full width.
+    private nonisolated static let wideGap: CGFloat = 6
     private nonisolated static let rowGap: CGFloat = 6
-    private nonisolated static let height: CGFloat = 30
+    private nonisolated static let height: CGFloat = 32
     private nonisolated static let narrowest: CGFloat = 6
-    private nonisolated static let widest: CGFloat = 36
+    private nonisolated static let widest: CGFloat = 24
 
     /// How the columns lie in `width`.
     struct Geometry: Equatable {
         var bar: CGFloat
         var perRow: Int
         var rows: Int
+        var gap = CoreBars.gap
 
         var height: CGFloat {
             CGFloat(rows) * CoreBars.height + CGFloat(max(rows - 1, 0)) * CoreBars.rowGap
@@ -333,6 +372,9 @@ struct CoreBars: View {
     static func geometry(width: CGFloat, count: Int) -> Geometry {
         guard count > 0, width > 0 else {
             return Geometry(bar: narrowest, perRow: max(count, 1), rows: 1)
+        }
+        if CGFloat(count) * (widest + wideGap) - wideGap <= width {
+            return Geometry(bar: widest, perRow: count, rows: 1, gap: wideGap)
         }
         let fitting = max(1, Int((width + gap) / (narrowest + gap)))
         // 100 cores at 41 a row are rows of 34, not 41, 41 and 18.
@@ -344,34 +386,34 @@ struct CoreBars: View {
 
     var body: some View {
         let geometry = Self.geometry(width: width, count: cores.count)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        VStack(alignment: .leading, spacing: Space.x8) {
+            HStack(spacing: Space.x8) {
                 Text("每个核")
-                Spacer(minLength: 8)
+                Spacer(minLength: 0)
                 Text(verbatim: caption)
-                    .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            .font(.subheadline)
+            .type(.note, Palette.textMuted)
             Canvas { context, _ in
                 for (index, load) in cores.enumerated() {
                     let column = index % geometry.perRow
                     let row = index / geometry.perRow
                     let frame = CGRect(
-                        x: CGFloat(column) * (geometry.bar + Self.gap),
+                        x: CGFloat(column) * (geometry.bar + geometry.gap),
                         y: CGFloat(row) * (Self.height + Self.rowGap),
                         width: geometry.bar, height: Self.height)
-                    let radius = min(2, geometry.bar / 2)
-                    let color = Severity(percent: load).color
+                    let radius = min(4, geometry.bar / 3)
                     let faded = selected.map { $0 != index } ?? false
                     context.opacity = faded ? 0.3 : 1
                     context.fill(
-                        Path(roundedRect: frame, cornerRadius: radius), with: .color(color.opacity(0.2)))
+                        Path(roundedRect: frame, cornerRadius: radius), with: .color(Palette.track))
                     let filled = frame.height * min(max(load / 100, 0), 1)
                     if filled > 0 {
                         let bar = CGRect(
                             x: frame.minX, y: frame.maxY - filled, width: frame.width, height: filled)
-                        context.fill(Path(roundedRect: bar, cornerRadius: radius), with: .color(color))
+                        context.fill(
+                            Path(roundedRect: bar, cornerRadius: radius),
+                            with: .color(Severity(percent: load).mark))
                     }
                 }
             }
@@ -390,7 +432,7 @@ struct CoreBars: View {
     }
 
     static func index(at point: CGPoint, in geometry: Geometry, count: Int) -> Int? {
-        let column = Int(point.x / (geometry.bar + gap))
+        let column = Int(point.x / (geometry.bar + geometry.gap))
         let row = Int(point.y / (height + rowGap))
         let index = row * geometry.perRow + column
         guard point.x >= 0, point.y >= 0, column < geometry.perRow, index < count else {
@@ -415,6 +457,193 @@ struct CoreBars: View {
         }
         return String(
             localized: "最忙 核 \(String(busiest)) · \(StatusFormat.percent(cores[busiest]))")
+    }
+}
+
+/// The last three minutes as lines, now at the right, up to `top`, which has
+/// its line with its figure on it, as has the half. The area under a line
+/// alone is shaded. Dragged across, it says what it was at a moment.
+struct HistoryChart: View {
+    struct Series {
+        let name: String
+        let color: Color
+        let value: (HostMonitor.Point) -> Double?
+    }
+
+    let points: [HostMonitor.Point]
+    let series: [Series]
+    let top: Double
+    var height: CGFloat = 96
+    let axis: (Double) -> String
+    let format: (Double) -> String
+    @State private var selected: Date?
+    @Environment(\.typeScale) private var scale
+
+    /// As long as the core keeps the readings.
+    private static let span: TimeInterval = 180
+
+    var body: some View {
+        let now = points.last?.at ?? .now
+        VStack(spacing: Space.x6) {
+            chart(now)
+                // The highest line's figure is over it.
+                .padding(.top, TypeStyle.dataSm.line * scale)
+                .overlay(alignment: .topLeading) { tooltip(now) }
+            HStack {
+                Text("3 分钟前")
+                Spacer()
+                Text("现在")
+            }
+            .type(.dataSm, Palette.textMuted)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: series.map(\.name).joined(separator: ", ")))
+    }
+
+    private func chart(_ now: Date) -> some View {
+        Chart {
+            ForEach([top, top / 2, 0], id: \.self) { value in
+                RuleMark(y: .value("刻度", value))
+                    .foregroundStyle(Palette.line)
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+            }
+            ForEach(series.indices, id: \.self) { index in
+                line(series[index])
+            }
+            if let point = selectedPoint {
+                RuleMark(x: .value("时间", point.at))
+                    .foregroundStyle(Palette.control)
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+            }
+        }
+        .chartLegend(.hidden)
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartXScale(domain: now.addingTimeInterval(-Self.span)...now)
+        .chartYScale(domain: 0...top)
+        .chartXSelection(value: $selected)
+        .frame(height: height)
+        .overlay(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                ForEach([0, 0.5], id: \.self) { down in
+                    Text(verbatim: axis(top * (1 - down)))
+                        .type(.dataSm, Palette.textMuted)
+                        .offset(y: height * down - TypeStyle.dataSm.line * scale)
+                }
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    @ChartContentBuilder
+    private func line(_ one: Series) -> some ChartContent {
+        let line = points.compactMap { point in one.value(point).map { (at: point.at, value: min($0, top)) } }
+        ForEach(line, id: \.at) { point in
+            if series.count == 1 {
+                AreaMark(x: .value("时间", point.at), y: .value(one.name, point.value))
+                    .foregroundStyle(one.color.opacity(0.1))
+            }
+            LineMark(
+                x: .value("时间", point.at), y: .value(one.name, point.value),
+                series: .value("系列", one.name)
+            )
+            .foregroundStyle(one.color)
+            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+        }
+        if let last = line.last {
+            PointMark(x: .value("时间", last.at), y: .value(one.name, last.value))
+                .symbol {
+                    Circle()
+                        .fill(one.color)
+                        .stroke(Palette.chrome, lineWidth: 1)
+                        .frame(width: 9, height: 9)
+                }
+        }
+    }
+
+    private var selectedPoint: HostMonitor.Point? {
+        guard let selected else { return nil }
+        return points.min {
+            abs($0.at.timeIntervalSince(selected)) < abs($1.at.timeIntervalSince(selected))
+        }
+    }
+
+    /// What each was at the moment dragged to, over the chart about it.
+    @ViewBuilder
+    private func tooltip(_ now: Date) -> some View {
+        if let point = selectedPoint {
+            let shape = RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+            Beside(share: 1 - now.timeIntervalSince(point.at) / Self.span) {
+                VStack(alignment: .leading, spacing: Space.x2) {
+                    Text(point.at.formatted(date: .omitted, time: .standard))
+                        .type(.dataSm, Palette.textMuted)
+                    ForEach(series.indices, id: \.self) { index in
+                        let one = series[index]
+                        HStack(spacing: Space.x4) {
+                            Circle()
+                                .fill(one.color)
+                                .frame(width: 8, height: 8)
+                            Text(verbatim: one.name).type(.note, Palette.textSoft)
+                            Text(verbatim: one.value(point).map(format) ?? "—").type(.data)
+                        }
+                    }
+                }
+                .padding(.horizontal, Space.x8)
+                .padding(.vertical, Space.x6)
+                .background(Palette.surface, in: shape)
+                .overlay { shape.strokeBorder(Palette.line) }
+                .fixedSize()
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// Puts what it holds about a `share` of the width, all of it inside.
+    private struct Beside: Layout {
+        let share: Double
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            CGSize(width: proposal.replacingUnspecifiedDimensions().width, height: 0)
+        }
+
+        func placeSubviews(
+            in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+        ) {
+            for view in subviews {
+                let size = view.sizeThatFits(.unspecified)
+                let x = min(max(bounds.width * share - size.width / 2, 0), max(bounds.width - size.width, 0))
+                view.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY), proposal: .unspecified)
+            }
+        }
+    }
+}
+
+/// Which way bytes go and how fast, the figure of one width whatever it is,
+/// so that nothing beside it moves.
+struct RateFigure: View {
+    let value: Double?
+    let received: Bool
+
+    init(received value: Double?) {
+        self.value = value
+        received = true
+    }
+
+    init(sent value: Double?) {
+        self.value = value
+        received = false
+    }
+
+    var body: some View {
+        HStack(spacing: Space.x6) {
+            LucideIcon(
+                received ? .arrowDown : .arrowUp, size: 14,
+                color: received ? Palette.chartIn : Palette.chartOut, weight: 2.25)
+            Text(verbatim: StatusFormat.evenRate(value))
+                .type(.data)
+                .lineLimit(1)
+        }
+        .fixedSize()
     }
 }
 
@@ -459,6 +688,34 @@ enum StatusFormat {
         return (value.formatted(.number.precision(.fractionLength(decimals))), rateUnits[unit])
     }
 
+    /// `compactRate` in one piece and of one width whatever it is, in a face
+    /// whose letters are all as wide: 「 2.4 M/s」.
+    static func evenRate(_ bytesPerSecond: Double?) -> String {
+        let rate = compactRate(bytesPerSecond)
+        return String(repeating: " ", count: max(0, 4 - rate.number.count)) + "\(rate.number) \(rate.unit)"
+    }
+
+    private static let rateSteps: [Double] = [2, 4, 8, 10, 20, 40, 80, 100, 200, 400, 800]
+
+    /// Where a chart of rates ends: a round figure whose half is round too,
+    /// no lower than `highest`.
+    static func rateTop(_ highest: Double) -> Double {
+        var unit = 1024.0
+        while highest > 800 * unit {
+            unit *= 1024
+        }
+        return (rateSteps.first { $0 * unit >= highest } ?? 800) * unit
+    }
+
+    /// 「0.4 / 4 GB」, 「512 MB / 4 GB」: some of all there is, the unit once
+    /// where it is the same.
+    static func outOf(_ some: String, _ all: String) -> String {
+        guard let space = all.lastIndex(where: \.isWhitespace) else {
+            return "\(some) / \(all)"
+        }
+        let unit = all[space...]
+        return "\(some.hasSuffix(unit) ? String(some.dropLast(unit.count)) : some) / \(all)"
+    }
 
     /// Disks as the Files app sizes them.
     static func size(_ bytes: UInt64) -> String {
@@ -501,211 +758,5 @@ enum StatusFormat {
     /// 「0.20」: a load average, as `uptime` gives it.
     static func load(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(2)))
-    }
-}
-
-extension Color {
-    /// The two series of a network chart: the reference palette's first two
-    /// categorical slots, stepped for each mode.
-    static let received = Color(light: 0x2A78D6, dark: 0x3987E5)
-    static let transmitted = Color(light: 0xEB6834, dark: 0xD95926)
-
-    init(light: UInt32, dark: UInt32) {
-        self.init(
-            uiColor: UIColor { traits in
-                let rgb = traits.userInterfaceStyle == .dark ? dark : light
-                return UIColor(
-                    red: CGFloat((rgb >> 16) & 0xff) / 255,
-                    green: CGFloat((rgb >> 8) & 0xff) / 255,
-                    blue: CGFloat(rgb & 0xff) / 255, alpha: 1)
-            })
-    }
-}
-
-/// A share as a row of a meter list: its name, a bar coloured by how full
-/// it is, and the figure.
-struct MeterRow: View {
-    let title: String
-    /// 0 to 100; `nil` until known.
-    let percent: Double?
-    /// What goes after the percentage: 「3.1 GB / 9.2 GB」.
-    var detail: String?
-
-    var body: some View {
-        let severity = Severity(percent: percent ?? 0)
-        VStack(alignment: .leading, spacing: 4) {
-            // The detail beside the percentage where there is room, under
-            // the title where a long mount point leaves none.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    titleText
-                    Spacer(minLength: 8)
-                    value(severity)
-                    detailText
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline) {
-                        titleText
-                        Spacer(minLength: 8)
-                        value(severity)
-                    }
-                    detailText
-                        .font(.footnote)
-                }
-            }
-            ThinMeter(percent: percent)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: title))
-        .accessibilityValue(
-            Text(verbatim: [percent.map(StatusFormat.percent) ?? "—", detail ?? ""].joined(separator: " ")))
-    }
-
-    private var titleText: some View {
-        Text(title)
-            .lineLimit(1)
-            .truncationMode(.middle)
-    }
-
-    private func value(_ severity: Severity) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-            if severity == .critical {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(severity.color)
-                    .font(.caption)
-                    .accessibilityHidden(true)
-            }
-            Text(percent.map(StatusFormat.percent) ?? "—")
-                .monospacedDigit()
-        }
-        .fixedSize()
-    }
-
-    @ViewBuilder
-    private var detailText: some View {
-        if let detail {
-            Text(detail)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .lineLimit(1)
-                .fixedSize()
-        }
-    }
-}
-
-/// A host's last minutes as lines over time, one per series on one axis;
-/// drag across to read a moment.
-struct HistoryChart: View {
-    struct Series {
-        let name: String
-        let color: Color
-        let value: (HostMonitor.Point) -> Double?
-    }
-
-    let points: [HostMonitor.Point]
-    let series: [Series]
-    /// A percentage's 0 to 100; `nil` from 0 to what the data reach.
-    var percent = false
-    let format: (Double) -> String
-    @State private var selected: Date?
-
-    var body: some View {
-        Chart {
-            ForEach(series.indices, id: \.self) { index in
-                let series = series[index]
-                ForEach(points) { point in
-                    if let value = series.value(point) {
-                        if self.series.count == 1 {
-                            AreaMark(x: .value("时间", point.at), y: .value(series.name, value))
-                                .foregroundStyle(
-                                    LinearGradient(
-                                        colors: [series.color.opacity(0.28), series.color.opacity(0.02)],
-                                        startPoint: .top, endPoint: .bottom)
-                                )
-                                .interpolationMethod(.monotone)
-                        }
-                        LineMark(
-                            x: .value("时间", point.at), y: .value(series.name, value),
-                            series: .value("系列", series.name)
-                        )
-                        .foregroundStyle(by: .value("系列", series.name))
-                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
-                        .interpolationMethod(.monotone)
-                    }
-                }
-            }
-            if let point = selectedPoint {
-                RuleMark(x: .value("时间", point.at))
-                    .foregroundStyle(Color.secondary.opacity(0.5))
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                    .annotation(
-                        position: .top, spacing: 4,
-                        overflowResolution: .init(x: .fit(to: .chart), y: .disabled)
-                    ) {
-                        tooltip(point)
-                    }
-            }
-        }
-        .chartForegroundStyleScale(domain: series.map(\.name), range: series.map(\.color))
-        .chartLegend(series.count > 1 ? .visible : .hidden)
-        .chartLegend(position: .top, alignment: .leading)
-        .chartXAxis(.hidden)
-        .chartXSelection(value: $selected)
-        .chartYScale(domain: percent ? 0...100 : 0...max(peak, 1))
-        .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { value in
-                AxisGridLine()
-                    .foregroundStyle(Color.secondary.opacity(0.25))
-                AxisValueLabel {
-                    if let value = value.as(Double.self) {
-                        // 0%, 50%, 100%: the axis's steps are round.
-                        Text(
-                            percent
-                                ? (value / 100).formatted(.percent.precision(.fractionLength(0)))
-                                : format(value))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-        .frame(height: 120)
-        .accessibilityLabel(Text(verbatim: series.map(\.name).joined(separator: ", ")))
-        .padding(.vertical, 4)
-    }
-
-    /// The highest value of any series, with room above it.
-    private var peak: Double {
-        let values = points.flatMap { point in series.compactMap { $0.value(point) } }
-        return (values.max() ?? 0) * 1.15
-    }
-
-    private var selectedPoint: HostMonitor.Point? {
-        guard let selected else { return nil }
-        return points.min {
-            abs($0.at.timeIntervalSince(selected)) < abs($1.at.timeIntervalSince(selected))
-        }
-    }
-
-    private func tooltip(_ point: HostMonitor.Point) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(point.at.formatted(date: .omitted, time: .standard))
-                .foregroundStyle(.secondary)
-            ForEach(series.indices, id: \.self) { index in
-                let series = series[index]
-                HStack(spacing: 4) {
-                    if self.series.count > 1 {
-                        Circle()
-                            .fill(series.color)
-                            .frame(width: 8, height: 8)
-                    }
-                    Text(verbatim: "\(series.name) \(series.value(point).map(format) ?? "—")")
-                        .monospacedDigit()
-                }
-            }
-        }
-        .font(.caption)
-        .padding(6)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }

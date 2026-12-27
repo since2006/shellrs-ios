@@ -88,16 +88,16 @@ struct GpuPane: View {
         Section {
             Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 12) {
                 GridRow {
-                    Figure(title: String(localized: "平均利用率"), value: GpuFormat.share(summary.utilization))
-                    Figure(
+                    GpuFigure(title: String(localized: "平均利用率"), value: GpuFormat.share(summary.utilization))
+                    GpuFigure(
                         title: String(localized: "显存"), value: GpuFormat.share(summary.memoryPercent),
                         under: GpuFormat.memory(summary.memoryUsed, summary.memoryTotal))
                 }
                 GridRow {
-                    Figure(
+                    GpuFigure(
                         title: String(localized: "最高温度"), value: GpuFormat.temperature(summary.temperature),
                         color: summary.heat.color)
-                    Figure(title: String(localized: "总功耗"), value: GpuFormat.power(summary.power))
+                    GpuFigure(title: String(localized: "总功耗"), value: GpuFormat.power(summary.power))
                 }
             }
             .padding(.vertical, 4)
@@ -178,7 +178,7 @@ extension LoadLevel {
     }
 }
 
-private struct Figure: View {
+private struct GpuFigure: View {
     let title: String
     let value: String
     var under: String?

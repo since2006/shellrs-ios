@@ -22,6 +22,7 @@ struct TerminalBar: View {
         }
         .padding(.horizontal, Space.x6)
         .frame(minHeight: Dimens.header)
+        .clearOfWindowControls(.leading)
         .overlay(alignment: .bottom) {
             Palette.line.frame(height: 1).ignoresSafeArea(edges: .horizontal)
         }

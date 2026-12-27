@@ -2631,16 +2631,6 @@
         }
       }
     },
-    "图表为主网卡 %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The chart shows the main interface, %@"
-          }
-        }
-      }
-    },
     "在「主机」里点一台主机连接。": {
       "localizations": {
         "en": {
@@ -3411,16 +3401,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "A forgotten sync password can’t be recovered. Keep it somewhere safe."
-          }
-        }
-      }
-    },
-    "总共": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Total"
           }
         }
       }
@@ -6629,66 +6609,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Skip"
-          }
-        }
-      }
-    },
-    "轻点改为显示交换空间": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap to show swap"
-          }
-        }
-      }
-    },
-    "轻点改为显示内存": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap to show memory"
-          }
-        }
-      }
-    },
-    "轻点改为显示磁盘繁忙程度": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap to show how busy the disks are"
-          }
-        }
-      }
-    },
-    "轻点改为显示磁盘空间": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap to show disk space"
-          }
-        }
-      }
-    },
-    "轻点改为显示 CPU": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap to show CPU"
-          }
-        }
-      }
-    },
-    "轻点改为显示负载": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap to show load"
           }
         }
       }
@@ -14237,6 +14157,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close search"
+          }
+        }
+      }
+    },
+    "轻点改为显示负载、交换空间和磁盘繁忙程度": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to show load, swap and how busy the disks are"
+          }
+        }
+      }
+    },
+    "轻点改为显示 CPU、内存和磁盘空间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to show CPU, memory and disk space"
+          }
+        }
+      }
+    },
+    "负载 1 分钟": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load, 1 min"
+          }
+        }
+      }
+    },
+    "共 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ in all"
+          }
+        }
+      }
+    },
+    "主网卡 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main interface %@"
+          }
+        }
+      }
+    },
+    "累计流量": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traffic in all"
+          }
+        }
+      }
+    },
+    "3 分钟前": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 min ago"
+          }
+        }
+      }
+    },
+    "现在": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Now"
+          }
+        }
+      }
+    },
+    "刻度": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gridline"
           }
         }
       }

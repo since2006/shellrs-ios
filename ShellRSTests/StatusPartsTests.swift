@@ -18,7 +18,7 @@ struct StatusPartsTests {
         // The widest row fits.
         let row = CGFloat(geometry.perRow) * geometry.bar + CGFloat(geometry.perRow - 1) * 3
         #expect(row <= Self.width + 0.001)
-        #expect(geometry.height == CGFloat(4 * 30 + 3 * 6))
+        #expect(geometry.height == CGFloat(4 * 32 + 3 * 6))
     }
 
     @Test func theRowsAreFilledEvenly() {
@@ -32,13 +32,21 @@ struct StatusPartsTests {
         let geometry = CoreBars.geometry(width: Self.width, count: 4)
         #expect(geometry.rows == 1)
         #expect(geometry.perRow == 4)
-        #expect(geometry.bar == CGFloat(36))
+        #expect(geometry.bar == CGFloat(24))
+        #expect(geometry.gap == CGFloat(6))
+        #expect(CoreBars.index(at: CGPoint(x: 24 + 6 + 1, y: 1), in: geometry, count: 4) == 1)
+        // Twelve have that room, fourteen do not.
+        #expect(CoreBars.geometry(width: Self.width, count: 12).bar == CGFloat(24))
+        let more = CoreBars.geometry(width: Self.width, count: 14)
+        #expect(more.rows == 1)
+        #expect(more.gap == CGFloat(3))
+        #expect(more.bar <= 24)
     }
 
     @Test func beforeItIsMeasuredItIsOneRow() {
         let geometry = CoreBars.geometry(width: 0, count: 16)
         #expect(geometry.rows == 1)
-        #expect(geometry.height == CGFloat(30))
+        #expect(geometry.height == CGFloat(32))
     }
 
     @Test func aRateIsAtMostFourCharactersAndItsUnit() {
@@ -66,6 +74,30 @@ struct StatusPartsTests {
         }
     }
 
+    @Test func aRateOnACardIsOneWidth() {
+        for bytes in [nil, 0, 999, 1.6 * 1024 * 1024, 10.74 * 1024 * 1024] {
+            #expect(StatusFormat.evenRate(bytes).count == 8, "\(String(describing: bytes))")
+        }
+        #expect(StatusFormat.evenRate(1.6 * 1024 * 1024) == " 1.6 M/s")
+    }
+
+    @Test func aChartOfRatesEndsAtARoundFigureOverTheHighest() {
+        let kilo = 1024.0
+        let cases = [
+            (0, 2 * kilo), (1.5 * kilo, 2 * kilo), (2 * kilo, 2 * kilo), (9 * kilo, 10 * kilo),
+            (130 * kilo, 200 * kilo), (700 * kilo, 800 * kilo), (900 * kilo, 2 * kilo * kilo),
+            (2.4 * kilo * kilo, 4 * kilo * kilo),
+        ]
+        for (highest, top) in cases {
+            #expect(StatusFormat.rateTop(highest) == top, "\(highest)")
+        }
+    }
+
+    @Test func someOfAllSaysTheUnitOnce() {
+        #expect(StatusFormat.outOf("0.4 GB", "4 GB") == "0.4 / 4 GB")
+        #expect(StatusFormat.outOf("512 MB", "4 GB") == "512 MB / 4 GB")
+    }
+
     @Test func anUptimeOnACardIsShortAndWhole() {
         let minute: Double = 60, hour = 60 * minute, day = 24 * hour
         #expect(StatusFormat.shortUptime(0) == "0m")
@@ -82,13 +114,13 @@ struct StatusPartsTests {
         let geometry = CoreBars.geometry(width: Self.width, count: 100)
         let column = geometry.bar + 3
         // Row 1, column 2.
-        let point = CGPoint(x: 2 * column + 1, y: 36 + 1)
+        let point = CGPoint(x: 2 * column + 1, y: 38 + 1)
         #expect(CoreBars.index(at: point, in: geometry, count: 100) == 34 + 2)
         // The last row has 32: nothing at its 34th place.
-        let past = CGPoint(x: 33 * column + 1, y: 2 * 36 + 1)
+        let past = CGPoint(x: 33 * column + 1, y: 2 * 38 + 1)
         #expect(CoreBars.index(at: past, in: geometry, count: 100) == nil)
         // Below the last row, and right of the widest.
-        #expect(CoreBars.index(at: CGPoint(x: 1, y: 3 * 36 + 1), in: geometry, count: 100) == nil)
+        #expect(CoreBars.index(at: CGPoint(x: 1, y: 3 * 38 + 1), in: geometry, count: 100) == nil)
         #expect(
             CoreBars.index(at: CGPoint(x: 34 * column + 1, y: 1), in: geometry, count: 100) == nil)
     }

@@ -260,6 +260,7 @@ struct MenuPlace: Layout {
 /// `source` tells it from the others.
 struct HoldButton<Source: Hashable, Content: View>: View {
     let source: Source
+    var radius = Radius.md
     var resting = Color.clear
     let items: () -> [MenuItem]
     let action: () -> Void
@@ -277,6 +278,7 @@ struct HoldButton<Source: Hashable, Content: View>: View {
         }
         .buttonStyle(
             PressStyle(
+                radius: radius,
                 resting: floating.shown?.source == AnyHashable(source) ? Palette.selected : resting)
         )
         .modifier(Holding(items: items, source: source))

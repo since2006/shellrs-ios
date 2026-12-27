@@ -164,6 +164,24 @@ struct ToggleMark: View {
     }
 }
 
+/// Whether one of several is chosen, drawn alone, as `ToggleMark`.
+struct CheckMark: View {
+    let on: Bool
+
+    var body: some View {
+        Circle()
+            .fill(on ? Palette.accent : .clear)
+            .strokeBorder(on ? Palette.accent : Palette.control, lineWidth: 1.5)
+            .frame(width: 22, height: 22)
+            .overlay {
+                if on {
+                    LucideIcon(.check, size: 15, color: Palette.onAccent, weight: 3)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 extension View {
     /// The system's filled button in the accent, on the pages that are not
     /// redrawn yet: its white words would be lost on the dark one's cyan.

@@ -56,6 +56,15 @@ struct HostTreeTests {
         #expect(tree.branches.map(\.tree.count) == [2, 1])
     }
 
+    /// As the choice of 状态's hosts lists them.
+    @Test func theSectionsNameEachGroupByItsPath() {
+        let sections = HostTree(groups: groups, hosts: hosts).sections
+        #expect(sections.map(\.path) == ["生产 / 数据库", "生产", "测试", nil])
+        #expect(sections.map { $0.hosts.map(\.name) } == [["db"], ["web"], ["ci"], ["laptop"]])
+        #expect(HostTree(groups: groups, hosts: hosts, query: "10.0.0.2").sections.map(\.path) == ["生产 / 数据库"])
+        #expect(HostTree(groups: groups, hosts: hosts, query: "nothing").sections.isEmpty)
+    }
+
     @Test func aRowTooDeepToGoFurtherInNamesTheGroupItIsIn() {
         let deep = (1...6).map { group(UInt64($0), "g\($0)", parent: $0 == 1 ? nil : UInt64($0 - 1)) }
         let tree = HostTree(groups: deep, hosts: [host(1, "web", group: 6)])

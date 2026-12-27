@@ -52,9 +52,10 @@ struct ProcessesPane: View {
 
     private var list: some View {
         let shown = processes.shown
-        return List {
-            Group {
-                Section {
+        return VStack(spacing: 0) {
+            ProcessHeadings(order: $processes.order)
+            List {
+                Group {
                     if shown.isEmpty {
                         ToolNote(
                             text: processes.query.isEmpty
@@ -70,19 +71,17 @@ struct ProcessesPane: View {
                                     .joined(separator: " · "),
                                 cpu: process.cpu, memory: process.memory, order: processes.order
                             )
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                        .buttonStyle(PressStyle())
+                        .listRowInsets(EdgeInsets())
                     }
-                } header: {
-                    ProcessHeadings(order: $processes.order)
                 }
+                .listRowSeparator(.hidden)
+                .listRowBackground(Palette.chrome)
             }
-            .listRowBackground(Palette.chrome)
+            .listStyle(.plain)
+            .id(processes.order)
         }
-        .listStyle(.plain)
-        .id(processes.order)
     }
 
     static func words(_ problem: ToolProblem) -> String {
