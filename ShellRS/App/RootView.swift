@@ -87,45 +87,43 @@ struct RootView: View {
     }
 }
 
-/// The app's tabs, with the terminal shown over them.
+/// The app's tabs, with the terminal shown over them. The system's container
+/// keeps each page as it was; the bar is `TabBar`, at the foot of each.
 private struct CompactRoot: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
         @Bindable var model = model
         TabView(selection: $model.tab) {
-            StatusTab()
-                .tabItem { Label("状态", systemImage: "gauge.with.dots.needle.50percent") }
-                .tag(AppTab.status)
-            HostListView()
-                .tabItem { Label("主机", systemImage: "server.rack") }
-                .tag(AppTab.hosts)
-            SessionsView()
-                .tabItem { Label("终端", systemImage: "terminal") }
-                .badge(model.sessions.count)
-                .tag(AppTab.terminals)
-            SettingsView()
-                .tabItem { Label("设置", systemImage: "gear") }
-                .badge(model.sync.attention == nil ? 0 : 1)
-                .tag(AppTab.settings)
-        }
-        .alert(
-            "同步",
-            isPresented: Binding(
-                get: {
-                    model.sync.notice != nil && !model.sync.pageShown
-                        && !model.terminalPresented && model.presentedSheet == nil
-                },
-                set: { if !$0 { model.sync.notice = nil } }),
-            presenting: model.sync.notice
-        ) { _ in
-            Button("处理…") {
-                model.reviewSync()
+            Group {
+                StatusTab().tag(AppTab.status)
+                HostListView().tag(AppTab.hosts)
+                SessionsView().tag(AppTab.terminals)
+                SettingsView().tag(AppTab.settings)
             }
-            Button("稍后", role: .cancel) {}
-        } message: { attention in
-            Text(Describe.attention(attention))
+            .toolbar(.hidden, for: .tabBar)
         }
+        .asks(notice)
+    }
+
+    /// What sync waits for the user to settle, unless they are at it already
+    /// or in a terminal.
+    private var notice: Question? {
+        let sync = model.sync
+        guard let attention = sync.notice, !sync.pageShown, !model.terminalPresented,
+            model.presentedSheet == nil
+        else { return nil }
+        return Question(
+            title: String(localized: "同步"),
+            text: Describe.attention(attention),
+            answers: [
+                Question.Answer(String(localized: "处理…"), .primary) {
+                    sync.notice = nil
+                    model.reviewSync()
+                }
+            ],
+            cancelText: String(localized: "稍后"),
+            cancel: { sync.notice = nil })
     }
 }
 

@@ -72,9 +72,12 @@ final class AppModel {
     /// Whether the window is a wide one: a sidebar and the page chosen in
     /// it beside, rather than the iPhone's tabs.
     var isWide: Bool { layout.isWide }
-    /// Whether a wide window shows its sidebar; hidden, the page has the
-    /// width.
-    var sidebarShown = true
+    /// Whether a wide window's sidebar has the pages' names, as the user has
+    /// it, or their icons alone.
+    private(set) var sidebarFull = true
+    /// Goes up as the tab shown is tapped again, which takes its page back to
+    /// the top.
+    private(set) var tabAgain = 0
     /// The tool that shows with the terminal shown: beside it on a wide
     /// window as the desktop's right sidebar, under or over it otherwise.
     /// Kept by host as the desktop keeps its right sidebar: a terminal shown
@@ -247,22 +250,25 @@ final class AppModel {
         terminalShown ? sideTool : nil
     }
 
-    /// The tool in sight that takes room beside the terminal: one docked
-    /// under it takes none.
-    private var toolBeside: SideTool? {
-        sideToolDocked ? nil : toolInSight
+    /// What of the sidebar is in sight: less than asked for where the tool
+    /// beside the terminal needs the room.
+    var sidebar: SidebarSize {
+        layout.sidebar(full: sidebarFull, pane: sideToolBeside ? toolInSight?.width : nil)
     }
 
-    /// Whether the sidebar is in sight: put away for the tool beside the
-    /// terminal where there is no room for both.
-    var sidebarVisible: Bool {
-        layout.showsSidebar(requested: sidebarShown, pane: toolBeside?.width)
+    /// How wide a list is with the details of what is chosen beside it; `nil`
+    /// where those take the list's place.
+    var listBesideDetail: Double? {
+        layout.listBesideDetail(sidebar: sidebar)
     }
 
-    /// Whether a list's page has room for the details of what is chosen
-    /// beside it; in the list's place else.
-    var detailBeside: Bool {
-        layout.fitsDetail(sidebar: sidebarVisible)
+    /// A tab or a page of the sidebar tapped.
+    func choose(_ tab: AppTab) {
+        if tab == self.tab {
+            tabAgain += 1
+        } else {
+            self.tab = tab
+        }
     }
 
     /// Whether a wide window has room for a tool beside the terminal: its
@@ -311,13 +317,13 @@ final class AppModel {
         return hostListState.deleting == nil && credentialListState.deleting == nil
     }
 
-    func setSidebarVisible(_ visible: Bool) {
-        // Automatic space budgeting is temporary, not a change in preference.
-        if let beside = toolBeside, !layout.fitsThreeColumns(pane: beside.width) {
-            if !visible { return }
+    /// The sidebar in full, or its icons alone. In full where the tool shown
+    /// leaves no room for that, the tool goes.
+    func expandSidebar(_ full: Bool) {
+        sidebarFull = full
+        if full, sidebar != .full {
             sideTool = nil
         }
-        sidebarShown = visible
     }
     /// What a command asks of the host list, which does it once shown.
     var hostListRequest: HostListRequest?
@@ -489,7 +495,7 @@ final class AppModel {
     /// ⌘B: only a wide window has the sidebar.
     func toggleSidebar() {
         if isWide {
-            setSidebarVisible(!sidebarVisible)
+            expandSidebar(sidebar != .full)
         }
     }
 

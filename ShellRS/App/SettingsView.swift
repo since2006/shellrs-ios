@@ -110,6 +110,7 @@ struct SettingsView: View {
                     }
                 }
             }
+            .tabBar()
             .navigationTitle("设置")
             .navigationDestination(for: SettingsRoute.self) { route in
                 switch route {

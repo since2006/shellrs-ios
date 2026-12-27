@@ -16,14 +16,15 @@ struct HostListView: View {
         let picked = wide ? state.chosen.flatMap(model.hosts.host) : nil
         // Beside the list there is always one, while there are any: the one
         // connected to last.
+        let listWidth = wide ? model.listBesideDetail : nil
         let beside =
-            wide && model.detailBeside
+            listWidth != nil
             ? picked ?? model.hosts.recent.first ?? model.hosts.hosts.first : nil
         let over = beside == nil ? picked : nil
         NavigationStack {
             HStack(spacing: 0) {
                 HostColumn(shown: beside?.id, actions: actions)
-                    .frame(maxWidth: beside == nil ? .infinity : AppLayout.listWidth)
+                    .frame(maxWidth: beside == nil ? CGFloat.infinity : listWidth.map { CGFloat($0) })
                 if let beside {
                     Palette.line
                         .frame(width: AppLayout.divider)
@@ -40,6 +41,7 @@ struct HostListView: View {
                     HostDetail(host: over, actions: actions) { state.chosen = nil }
                 }
             }
+            .tabBar()
             .background(Palette.bg)
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -117,6 +119,7 @@ private struct HostColumn: View {
 
     /// How many of the latest connected go above the tree.
     private static let recentShown = 6
+    private static let top = "top"
 
     var body: some View {
         @Bindable var state = model.hostListState
@@ -167,7 +170,7 @@ private struct HostColumn: View {
             }
             model.hostListRequest = nil
             state.sorting = false
-            if !model.detailBeside {
+            if model.listBesideDetail == nil {
                 state.chosen = nil
             }
             // Not before the field is there to take it.
@@ -178,12 +181,7 @@ private struct HostColumn: View {
 
     private func header(canSort: Bool) -> some View {
         PageHeader(
-            String(localized: "主机"), level: wide ? .pane : .page,
-            // Where the sidebar is put away, the way back to it.
-            lead: wide && !model.sidebarVisible
-                ? IconAction(.panelLeftOpen, String(localized: "显示侧栏"), size: Dimens.icon) {
-                    model.setSidebarVisible(true)
-                } : nil
+            String(localized: "主机"), level: wide ? .pane : .page
         ) {
             let size = wide ? Dimens.icon : Dimens.iconLg
             if state.sorting {
@@ -233,49 +231,53 @@ private struct HostColumn: View {
         let rows = TreeRow.rows(of: tree) {
             searching ? !state.foldedInSearch.contains($0.id) : $0.expanded
         }
-        return List {
-            Group {
-                Color.clear.frame(height: searching || state.sorting ? Space.x8 : Space.x12)
-                if !recent.isEmpty {
-                    VStack(spacing: 0) {
-                        SectionTitle(String(localized: "最近连接"))
-                            .padding(.horizontal, Space.x16)
-                        ScrollView(.horizontal) {
-                            HStack(spacing: Space.x8) {
-                                ForEach(recent, id: \.id) { RecentTile(host: $0, actions: actions) }
+        return ScrollViewReader { place in
+            List {
+                Group {
+                    Color.clear.frame(height: searching || state.sorting ? Space.x8 : Space.x12)
+                        .id(Self.top)
+                    if !recent.isEmpty {
+                        VStack(spacing: 0) {
+                            SectionTitle(String(localized: "最近连接"))
+                                .padding(.horizontal, Space.x16)
+                            ScrollView(.horizontal) {
+                                HStack(spacing: Space.x8) {
+                                    ForEach(recent, id: \.id) { RecentTile(host: $0, actions: actions) }
+                                }
+                                .padding(.horizontal, Space.x16)
                             }
-                            .padding(.horizontal, Space.x16)
+                            .scrollIndicators(.hidden)
                         }
-                        .scrollIndicators(.hidden)
-                    }
-                    .padding(.bottom, Space.x16)
-                }
-                if showsAd, model.ads.ad(for: placement) != nil {
-                    AdCard(placement: placement, fill: Palette.chrome)
-                        .padding(.horizontal, Space.x16)
                         .padding(.bottom, Space.x16)
+                    }
+                    if showsAd, model.ads.ad(for: placement) != nil {
+                        AdCard(placement: placement, fill: Palette.chrome)
+                            .padding(.horizontal, Space.x16)
+                            .padding(.bottom, Space.x16)
+                    }
+                    if !recent.isEmpty {
+                        SectionTitle(String(localized: "全部主机"))
+                            .padding(.horizontal, Space.x16)
+                    }
+                    ForEach(rows) { row in
+                        item(row, searching: searching)
+                    }
+                    .onMove(perform: state.sorting ? { move($0, $1, in: rows) } : nil)
+                    Color.clear.frame(height: Space.x24)
                 }
-                if !recent.isEmpty {
-                    SectionTitle(String(localized: "全部主机"))
-                        .padding(.horizontal, Space.x16)
-                }
-                ForEach(rows) { row in
-                    item(row, searching: searching)
-                }
-                .onMove(perform: state.sorting ? { move($0, $1, in: rows) } : nil)
-                Color.clear.frame(height: Space.x24)
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Palette.bg)
             }
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-            .listRowBackground(Palette.bg)
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 1)
+            .environment(\.editMode, .constant(state.sorting ? .active : .inactive))
+            .scrollDismissesKeyboard(.immediately)
+            .onLeavingTop { scrolled = $0 }
+            .onDisappear { scrolled = false }
+            .onTabAgain { place.scrollTo(Self.top, anchor: .top) }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .environment(\.defaultMinListRowHeight, 1)
-        .environment(\.editMode, .constant(state.sorting ? .active : .inactive))
-        .scrollDismissesKeyboard(.immediately)
-        .onLeavingTop { scrolled = $0 }
-        .onDisappear { scrolled = false }
     }
 
     @ViewBuilder

@@ -213,11 +213,11 @@ struct AppModelTests {
     @Test func commandsShowTheListWhereTheWindowHasIt() async throws {
         model.updateLayout(AppLayout(width: 1200, regular: true))
         model.tab = .status
-        model.sidebarShown = false
-        // The hosts are a page: the sidebar can stay hidden.
+        model.expandSidebar(false)
+        // The hosts are a page: the sidebar can stay as it is.
         model.request(.newHost)
         #expect(model.tab == .hosts)
-        #expect(!model.sidebarShown)
+        #expect(!model.sidebarFull)
         #expect(model.hostListRequest == .newHost)
         model.hostListRequest = nil
 
@@ -237,13 +237,13 @@ struct AppModelTests {
         model.sheet = nil
 
         model.toggleSidebar()
-        #expect(model.sidebarShown)
+        #expect(model.sidebarFull)
         model.toggleSidebar()
-        #expect(!model.sidebarShown)
+        #expect(!model.sidebarFull)
 
         model.updateLayout(.compact)
         model.toggleSidebar()
-        #expect(!model.sidebarShown)
+        #expect(!model.sidebarFull)
         model.tab = .status
         model.request(.newGroup)
         #expect(model.tab == .hosts)
@@ -311,7 +311,7 @@ struct AppModelTests {
         #expect(model.showsAssistant)
         #expect(!model.showsFiles)
         #expect(!model.sideToolCoversTerminal)
-        #expect(model.sidebarVisible)
+        #expect(model.sidebar == .full)
         model.pick(.assistant)
         #expect(model.sideTool == nil)
         // ⌘⌥B puts away whatever it shows, and shows that again.
@@ -325,10 +325,10 @@ struct AppModelTests {
         // asked for, the assistant goes.
         model.showsAssistant = true
         model.updateLayout(AppLayout(width: 900, regular: true))
-        #expect(!model.sidebarVisible)
+        #expect(model.sidebar == .rail)
         #expect(!model.sideToolCoversTerminal)
-        model.setSidebarVisible(true)
-        #expect(model.sidebarVisible)
+        model.expandSidebar(true)
+        #expect(model.sidebar == .full)
         #expect(model.sideTool == nil)
 
         // No room beside the terminal: it covers it, which takes no keys.
@@ -426,7 +426,7 @@ struct AppModelTests {
             #expect(model.sideToolCoversTerminal == !docks, "\(tool)")
             #expect(!model.sideToolBeside)
             #expect(model.terminalInputAllowed == docks, "\(tool)")
-            #expect(model.sidebarVisible == (docks && model.isWide), "a docked one takes no width")
+            #expect(model.sidebar == (model.isWide ? .full : .hidden), "it takes no width")
         }
     }
 
@@ -570,11 +570,9 @@ struct AppModelTests {
         folder.naming = .newFolder
         folder.selection = ["one.txt"]
         model.showsFiles = true
-        #expect(model.sidebarShown)
-        #expect(!model.sidebarVisible)
-        // A system collapse must not erase the user's sidebar preference.
-        model.setSidebarVisible(false)
-        #expect(model.sidebarShown)
+        #expect(model.sidebarFull)
+        // Made room for the files: by the window, not by the user.
+        #expect(model.sidebar == .rail)
 
         for _ in 0..<5 {
             model.updateLayout(.compact)
@@ -593,7 +591,7 @@ struct AppModelTests {
         #expect(folder.selection == ["one.txt"])
 
         model.showsFiles = false
-        #expect(model.sidebarVisible)
+        #expect(model.sidebar == .full)
         model.updateLayout(.compact)
         model.hideTerminal()
         #expect(model.shownSession === session)

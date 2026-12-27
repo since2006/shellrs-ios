@@ -16,6 +16,7 @@ struct StatusTab: View {
         @Bindable var model = model
         NavigationStack(path: $model.statusPath) {
             StatusList()
+                .tabBar()
                 .navigationDestination(for: StatusRoute.self) { route in
                     switch route {
                     case .host(let id):

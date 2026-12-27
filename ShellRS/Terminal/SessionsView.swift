@@ -6,6 +6,7 @@ struct SessionsView: View {
     var body: some View {
         NavigationStack {
             SessionList()
+                .tabBar()
         }
     }
 }

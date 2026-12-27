@@ -24,6 +24,7 @@ struct Question {
     var text: String?
     let answers: [Answer]
     var stacked = false
+    var cancelText = String(localized: "取消")
     let cancel: () -> Void
 }
 
@@ -108,7 +109,7 @@ private struct QuestionDialog: View {
     }
 
     private func cancel(_ kind: ButtonKind) -> some View {
-        ActionButton(String(localized: "取消"), kind: kind, wide: true, action: question.cancel)
+        ActionButton(question.cancelText, kind: kind, wide: true, action: question.cancel)
             .keyboardShortcut(.cancelAction)
     }
 

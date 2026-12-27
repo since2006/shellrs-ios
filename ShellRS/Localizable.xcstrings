@@ -14039,16 +14039,6 @@
         }
       }
     },
-    "显示侧栏": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Sidebar"
-          }
-        }
-      }
-    },
     "没有找到“%@”": {
       "localizations": {
         "en": {
@@ -14085,6 +14075,48 @@
           "stringUnit": {
             "state": "translated",
             "value": "Connect to %@"
+          }
+        }
+      }
+    },
+    "收成图标栏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse sidebar"
+          }
+        }
+      }
+    },
+    "展开侧栏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expand sidebar"
+          }
+        }
+      }
+    },
+    "%lld 个已打开": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld open"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld open"
+                }
+              }
+            }
           }
         }
       }

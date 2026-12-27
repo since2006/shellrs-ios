@@ -2,15 +2,18 @@ import SwiftUI
 
 /// Layout belongs to the window's available space, never to a device name or idiom.
 struct AppLayout: Equatable {
-    /// A menu of pages, not the host list it once was.
-    static let sidebarMinimum = 220.0
+    /// A menu of pages, not the host list it once was; and that menu's icons
+    /// alone.
+    static let sidebarWidth = 220.0
+    static let railWidth = 64.0
     static let terminalMinimum = 400.0
     static let filesMinimum = 320.0
     /// AI 助手 beside a terminal: wider than the files, as the desktop's.
     static let assistantMinimum = 360.0
-    /// A list with the details of what is chosen in it beside it, and the
-    /// least those take.
+    /// A list with the details of what is chosen in it beside it, the least
+    /// it makes do with for them, and the least those take.
     static let listWidth = 380.0
+    static let listMinimum = 320.0
     static let detailMinimum = 400.0
     static let divider = 1.0
 
@@ -20,12 +23,7 @@ struct AppLayout: Equatable {
     static let compact = AppLayout(width: 0, regular: false)
 
     var isWide: Bool {
-        regular && width >= Self.sidebarMinimum + Self.terminalMinimum + Self.divider
-    }
-
-    /// The sidebar, a terminal and a pane `pane` wide beside it, side by side.
-    func fitsThreeColumns(pane: Double) -> Bool {
-        isWide && width >= Self.sidebarMinimum + Self.terminalMinimum + pane + 2 * Self.divider
+        regular && width >= Self.sidebarWidth + Self.terminalMinimum + Self.divider
     }
 
     /// A terminal and a pane `pane` wide beside it, the sidebar put away.
@@ -33,29 +31,43 @@ struct AppLayout: Equatable {
         isWide && width >= Self.terminalMinimum + pane + Self.divider
     }
 
-    /// A list and the details of what is chosen in it side by side, the
-    /// sidebar beside them if it shows.
-    func fitsDetail(sidebar: Bool) -> Bool {
-        let beside = sidebar ? Self.sidebarMinimum + Self.divider : 0
-        return isWide && width >= beside + Self.listWidth + Self.divider + Self.detailMinimum
+    /// What of the sidebar shows: as the user has it, `full` or its icons
+    /// alone; and beside a terminal with a pane `pane` wide, as much of that
+    /// as they leave room for, down to nothing.
+    func sidebar(full: Bool, pane: Double?) -> SidebarSize {
+        let asked = full ? SidebarSize.full : .rail
+        let room = !isWide ? 0 : pane.map { width - Self.terminalMinimum - Self.divider - $0 } ?? width
+        if room >= asked.width + Self.divider { return asked }
+        return room >= Self.railWidth + Self.divider ? .rail : .hidden
     }
 
-    var fitsThreeColumns: Bool {
-        fitsThreeColumns(pane: Self.filesMinimum)
+    /// How wide a list is with the details of what is chosen in it beside it
+    /// and `sidebar` before it: as designed, or less for the details to have
+    /// what they need; `nil` where there is not room for both.
+    func listBesideDetail(sidebar: SidebarSize) -> Double? {
+        let before = sidebar == .hidden ? 0 : sidebar.width + Self.divider
+        let room = width - before - Self.divider - Self.detailMinimum
+        return isWide && room >= Self.listMinimum ? min(room, Self.listWidth) : nil
     }
 
     var fitsFilesBesideTerminal: Bool {
         fitsBesideTerminal(pane: Self.filesMinimum)
     }
+}
 
-    /// Whether the sidebar shows: asked for, and with room for it beside the
-    /// pane `pane` wide that shows, if one does.
-    func showsSidebar(requested: Bool, pane: Double?) -> Bool {
-        isWide && requested && (pane.map(fitsThreeColumns(pane:)) ?? true)
-    }
+/// How much of a wide window's sidebar shows: with the pages' names, their
+/// icons alone, or nothing.
+enum SidebarSize {
+    case full
+    case rail
+    case hidden
 
-    func showsSidebar(requested: Bool, filesShown: Bool) -> Bool {
-        showsSidebar(requested: requested, pane: filesShown ? Self.filesMinimum : nil)
+    var width: Double {
+        switch self {
+        case .full: AppLayout.sidebarWidth
+        case .rail: AppLayout.railWidth
+        case .hidden: 0
+        }
     }
 }
 
