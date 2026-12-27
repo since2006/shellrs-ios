@@ -50,6 +50,45 @@ struct HostTreeTests {
         #expect(HostTree.drop(moving: 0, to: 3, among: siblings) == .after(node: .host(id: 3)))
     }
 
+    @Test func aGroupCountsTheHostsAtAnyDepth() {
+        let tree = HostTree(groups: groups, hosts: hosts)
+        #expect(tree.count == 4)
+        #expect(tree.branches.map(\.tree.count) == [2, 1])
+    }
+
+    @Test func aRowTooDeepToGoFurtherInNamesTheGroupItIsIn() {
+        let deep = (1...6).map { group(UInt64($0), "g\($0)", parent: $0 == 1 ? nil : UInt64($0 - 1)) }
+        let tree = HostTree(groups: deep, hosts: [host(1, "web", group: 6)])
+        func names(_ rows: [TreeRow]) -> [String] {
+            rows.map {
+                switch $0 {
+                case .group(_, let name, _, _, _): name
+                case .host(let host, _): host.name
+                }
+            }
+        }
+        #expect(
+            names(TreeRow.rows(of: tree) { _ in true })
+                == ["g1", "g2", "g3", "g4", "g4 / g5", "g5 / g6", "web"])
+        // A group folded has none under it.
+        #expect(names(TreeRow.rows(of: tree) { $0.id == 1 }) == ["g1", "g2"])
+    }
+
+    /// Dragged through the whole list, a row still only changes places with
+    /// its siblings.
+    @Test func aRowDroppedAnywhereLandsAmongItsSiblings() {
+        // 生产, 数据库, db, web, 测试, ci, laptop
+        let rows = TreeRow.rows(of: HostTree(groups: groups, hosts: hosts)) { _ in true }
+        // 测试 to the top, and into 生产: before it, and after it.
+        #expect(TreeRow.drop(moving: 4, to: 0, in: rows) == .before(node: .group(id: 1)))
+        #expect(TreeRow.drop(moving: 4, to: 2, in: rows) == nil)
+        // 生产 under all that is in 测试.
+        #expect(TreeRow.drop(moving: 0, to: 6, in: rows) == .after(node: .group(id: 3)))
+        // A host with no siblings goes nowhere.
+        #expect(TreeRow.drop(moving: 6, to: 0, in: rows) == nil)
+        #expect(TreeRow.drop(moving: 2, to: 5, in: rows) == nil)
+    }
+
     @Test func groupPickersListPathsAndLeaveAGroupOutOfItself() {
         #expect(HostTree.groupOptions(groups).map(\.path) == ["生产", "生产 / 数据库", "测试"])
         #expect(HostTree.groupOptions(groups, excluding: 1).map(\.path) == ["测试"])

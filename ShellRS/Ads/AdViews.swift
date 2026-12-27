@@ -90,6 +90,9 @@ private struct RemoveAdsLink: View {
                 model.openAdSettings()
             }
             .font(.footnote)
+            // In a list's row the system's own style takes the taps of the
+            // whole row, the ad's as well.
+            .buttonStyle(.borderless)
         }
     }
 }

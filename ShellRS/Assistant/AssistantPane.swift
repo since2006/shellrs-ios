@@ -189,7 +189,7 @@ private struct ConversationView: View {
                         follow = true
                     }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.borderedProminent)
+                    .filledButton()
                     .buttonBorderShape(.circle)
                     .padding(12)
                 }
@@ -433,7 +433,7 @@ private struct ApprovalCard: View {
                 Button(call.isFile ? String(localized: "读取") : String(localized: "执行")) {
                     chat.approve(id, remember: false)
                 }
-                .buttonStyle(.borderedProminent)
+                .filledButton()
                 Button("拒绝", role: .destructive) {
                     chat.deny(id)
                 }
@@ -578,7 +578,7 @@ private struct Composer: View {
                             chat.stop()
                         }
                         .labelStyle(.iconOnly)
-                        .buttonStyle(.borderedProminent)
+                        .filledButton()
                         .buttonBorderShape(.circle)
                         .controlSize(.small)
                     } else {
@@ -596,7 +596,7 @@ private struct Composer: View {
                             }
                         }
                         .labelStyle(.iconOnly)
-                        .buttonStyle(.borderedProminent)
+                        .filledButton()
                         .buttonBorderShape(.circle)
                         .controlSize(.small)
                         .keyboardShortcut(.return, modifiers: .command)

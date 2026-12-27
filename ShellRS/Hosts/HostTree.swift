@@ -18,6 +18,11 @@ struct HostTree: Equatable {
         branches.isEmpty && hosts.isEmpty
     }
 
+    /// The hosts in it, at any depth.
+    var count: Int {
+        hosts.count + branches.reduce(0) { $0 + $1.tree.count }
+    }
+
     /// The tree of `groups` and `hosts`, each in the store's order. A query
     /// keeps the hosts it matches and the groups it matches with all that is
     /// in them, and drops the groups left with neither.
@@ -83,6 +88,73 @@ struct HostTree: Equatable {
         }
         add(under: nil, prefix: "", depth: 0)
         return options
+    }
+}
+
+/// A row of the tree as the list lays it out: a group or a host, at its
+/// depth.
+enum TreeRow: Equatable, Identifiable {
+    /// `name` has the group's own before it where the depth no longer shows
+    /// whose it is; `count` is the hosts in it and in the groups in it.
+    case group(Group, name: String, expanded: Bool, count: Int, depth: Int)
+    case host(Host, depth: Int)
+
+    /// Deeper than this, a row goes no further in.
+    static let deepest = 3
+
+    var id: TreeNode { node }
+
+    var node: TreeNode {
+        switch self {
+        case .group(let group, _, _, _, _): .group(id: group.id)
+        case .host(let host, _): .host(id: host.id)
+        }
+    }
+
+    private func isSibling(of other: TreeRow) -> Bool {
+        switch (self, other) {
+        case (.group(let a, _, _, _, _), .group(let b, _, _, _, _)): a.parent == b.parent
+        case (.host(let a, _), .host(let b, _)): a.group == b.group
+        default: false
+        }
+    }
+
+    /// The rows of `tree`, each group's own under it while it is open.
+    static func rows(of tree: HostTree, open: (Group) -> Bool) -> [TreeRow] {
+        rows(of: tree, open: open, depth: 0, above: nil)
+    }
+
+    private static func rows(
+        of tree: HostTree, open: (Group) -> Bool, depth: Int, above: Group?
+    ) -> [TreeRow] {
+        var rows: [TreeRow] = []
+        for branch in tree.branches {
+            let group = branch.group
+            let expanded = open(group)
+            let name =
+                if depth > deepest, let above { "\(above.name) / \(group.name)" } else { group.name }
+            rows.append(
+                .group(group, name: name, expanded: expanded, count: branch.tree.count, depth: depth))
+            if expanded {
+                rows += self.rows(of: branch.tree, open: open, depth: depth + 1, above: group)
+            }
+        }
+        return rows + tree.hosts.map { .host($0, depth: depth) }
+    }
+
+    /// Where the row at `index` lands dropped before the one at
+    /// `destination`: among its siblings, groups among groups and hosts
+    /// among hosts, as the core keeps them, wherever in the list that is.
+    /// `nil` when it stays where it was.
+    static func drop(moving index: Int, to destination: Int, in rows: [TreeRow]) -> TreeDrop? {
+        guard rows.indices.contains(index) else {
+            return nil
+        }
+        let siblings = rows.indices.filter { rows[$0].isSibling(of: rows[index]) }
+        return HostTree.drop(
+            moving: siblings.firstIndex(of: index) ?? 0,
+            to: siblings.filter { $0 < destination }.count,
+            among: siblings.map { rows[$0].node })
     }
 }
 

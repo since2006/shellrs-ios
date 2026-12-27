@@ -1,149 +1,88 @@
 import ShellRSCore
 import SwiftUI
 
-/// 主机, a narrow window's tab or a wide one's page: the list in a stack of
-/// its own.
+/// 主机, a narrow window's tab or a wide one's page: the saved hosts as a
+/// tree of groups, the latest connected in a row above it, a search over
+/// both. On a phone a tap connects. A wide window has what the host is
+/// beside the list, or in its place where the two do not fit: a tap shows it
+/// there, and the button at a row's end connects. Swipe or hold a row for
+/// the rest, 排序 to drag.
 struct HostListView: View {
-    var body: some View {
-        NavigationStack {
-            HostList()
-        }
-    }
-}
-
-/// The saved hosts as a tree of groups, the latest connected above it: tap
-/// a host to connect, swipe or hold a row for the rest, 排序 to drag. Its
-/// container gives it the navigation bar.
-struct HostList: View {
     @Environment(AppModel.self) private var model
     @Environment(\.wideWindow) private var wide
-    /// The groups folded in the search's results, for this search only.
-    private var state: HostListState { model.hostListState }
-    private var editingHost: HostEditor.Subject? {
-        get { if case .host(let subject) = model.sheet { subject } else { nil } }
-        nonmutating set { model.sheet = newValue.map(AppSheet.host) }
-    }
-    private var editingGroup: GroupEditor.Subject? {
-        get { if case .group(let subject) = model.sheet { subject } else { nil } }
-        nonmutating set { model.sheet = newValue.map(AppSheet.group) }
-    }
-
-    /// How many of the latest connected go above the tree.
-    private static let recentShown = 3
 
     var body: some View {
-        @Bindable var state = model.hostListState
-        @Bindable var hosts = model.hosts
-        let searching = !state.query.trimmingCharacters(in: .whitespaces).isEmpty
-        let tree = HostTree(groups: hosts.groups, hosts: hosts.hosts, query: state.query)
-        let showsRecent = !searching && !state.editMode.isEditing && !hosts.recent.isEmpty
-        let isEmpty = hosts.hosts.isEmpty && hosts.groups.isEmpty
-        // Not while searching or sorting, nor over 还没有主机.
-        let showsAd = !searching && !state.editMode.isEditing && !isEmpty
-        // A banner on a phone, a native ad where there is room.
-        let placement = wide ? AdPlacement.wideHosts : .hosts
-        let hasAd = showsAd && model.ads.ad(for: placement) != nil
-        List {
-            if showsRecent {
-                Section("最近连接") {
-                    ForEach(hosts.recent.prefix(Self.recentShown), id: \.id) { host in
-                        HostButton(host: host, actions: actions)
-                    }
+        let state = model.hostListState
+        let picked = wide ? state.chosen.flatMap(model.hosts.host) : nil
+        // Beside the list there is always one, while there are any: the one
+        // connected to last.
+        let beside =
+            wide && model.detailBeside
+            ? picked ?? model.hosts.recent.first ?? model.hosts.hosts.first : nil
+        let over = beside == nil ? picked : nil
+        NavigationStack {
+            HStack(spacing: 0) {
+                HostColumn(shown: beside?.id, actions: actions)
+                    .frame(maxWidth: beside == nil ? .infinity : AppLayout.listWidth)
+                if let beside {
+                    Palette.line
+                        .frame(width: AppLayout.divider)
+                        .ignoresSafeArea()
+                    HostDetail(host: beside, actions: actions)
                 }
             }
-            if showsAd {
-                AdSection(placement: placement)
-            }
-            Section {
-                HostLevel(
-                    tree: tree, searching: searching, foldedInSearch: $state.foldedInSearch,
-                    actions: actions)
-            } header: {
-                if showsRecent || hasAd {
-                    Text("全部主机")
+            // Under the details that take its place it stays as it was.
+            .opacity(over == nil ? 1 : 0)
+            .allowsHitTesting(over == nil)
+            .accessibilityHidden(over != nil)
+            .overlay {
+                if let over {
+                    HostDetail(host: over, actions: actions) { state.chosen = nil }
                 }
             }
+            .background(Palette.bg)
+            .toolbar(.hidden, for: .navigationBar)
         }
-        .loadsAd(.hosts, when: showsAd && !wide)
-        .loadsAd(.wideHosts, when: showsAd && wide)
-        .environment(\.editMode, $state.editMode)
-        .searchable(text: $state.query, isPresented: $state.searchShown, prompt: "搜索主机或分组")
-        // Each search opens every group again, as the desktop's does.
-        .onChange(of: state.query) {
-            state.foldedInSearch = []
-        }
-        // ⌘N, ⌘⇧N and ⌘K, once the list is shown.
+        // ⌘N and ⌘⇧N, once the page is shown; ⌘K is the column's.
         .onChange(of: model.hostListRequest, initial: true) { _, request in
-            guard let request else {
-                return
-            }
-            model.hostListRequest = nil
             switch request {
             case .newHost:
-                editingHost = .new(group: nil)
+                model.hostListRequest = nil
+                actions.newHost(nil)
             case .newGroup:
-                editingGroup = .new(parent: nil)
-            case .search:
-                state.searchShown = true
-            }
-        }
-        .overlay {
-            if isEmpty {
-                ContentUnavailableView {
-                    Label("还没有主机", systemImage: "server.rack")
-                } description: {
-                    Text("新建一台主机，或在设置里加入电脑上的云同步。")
-                } actions: {
-                    Button("新建主机") {
-                        editingHost = .new(group: nil)
-                    }
-                }
-            } else if searching && tree.isEmpty {
-                ContentUnavailableView.search(text: state.query)
-            }
-        }
-        .navigationTitle("主机")
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                if !isEmpty {
-                    Button(
-                        state.editMode.isEditing
-                            ? String(localized: "完成") : String(localized: "排序")
-                    ) {
-                        withAnimation {
-                            state.editMode = state.editMode.isEditing ? .inactive : .active
-                        }
-                    }
-                }
-            }
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button("新建主机…", systemImage: "server.rack") {
-                        editingHost = .new(group: nil)
-                    }
-                    Button("新建分组…", systemImage: "folder.badge.plus") {
-                        editingGroup = .new(parent: nil)
-                    }
-                } label: {
-                    Label("新建", systemImage: "plus")
-                }
+                model.hostListRequest = nil
+                actions.newGroup(nil)
+            case .search, nil:
+                break
             }
         }
     }
 
     private var actions: HostActions {
-        HostActions(
-            connect: { host in
-                do {
-                    try model.openTerminal(on: host)
-                } catch {
-                    state.failure = Describe.store(error)
+        let state = model.hostListState
+        let connect = { (host: Host) in
+            do {
+                try model.openTerminal(on: host)
+            } catch {
+                state.failure = Describe.store(error)
+            }
+        }
+        return HostActions(
+            open: { host in
+                if wide {
+                    state.chosen = host.id
+                } else {
+                    connect(host)
                 }
             },
-            edit: { editingHost = .edit($0) },
+            connect: connect,
+            edit: { model.sheet = .host(.edit($0)) },
             duplicate: { host in
                 do {
-                    try model.hosts.duplicate(host)
+                    let copy = try model.hosts.duplicate(host)
+                    if wide {
+                        state.chosen = copy
+                    }
                 } catch {
                     state.failure = Describe.store(error)
                 }
@@ -157,26 +96,225 @@ struct HostList: View {
                     state.deleting = model.hosts.group(id).map { .group($0, dependents) }
                 }
             },
-            newHost: { editingHost = .new(group: $0) },
-            newGroup: { editingGroup = .new(parent: $0) },
-            editGroup: { editingGroup = .edit($0) }
+            newHost: { model.sheet = .host(.new(group: $0)) },
+            newGroup: { model.sheet = .group(.new(parent: $0)) },
+            editGroup: { model.sheet = .group(.edit($0)) }
         )
     }
-
 }
 
-/// What the rows ask the list to do.
-private struct HostActions {
-    var connect: (Host) -> Void
-    var edit: (Host) -> Void
-    var duplicate: (Host) -> Void
-    /// Asks first.
-    var delete: (TreeNode) -> Void
-    /// A new host, in the group given.
-    var newHost: (UInt64?) -> Void
-    /// A new group, in the group given.
-    var newGroup: (UInt64?) -> Void
-    var editGroup: (HostGroup) -> Void
+/// The list with its title, buttons and search.
+private struct HostColumn: View {
+    /// The host whose details are beside the list.
+    let shown: UInt64?
+    let actions: HostActions
+    @Environment(AppModel.self) private var model
+    @Environment(\.wideWindow) private var wide
+    @FocusState private var finding: Bool
+    @State private var scrolled = false
+
+    private var state: HostListState { model.hostListState }
+
+    /// How many of the latest connected go above the tree.
+    private static let recentShown = 6
+
+    var body: some View {
+        @Bindable var state = model.hostListState
+        let hosts = model.hosts
+        let searching = !state.query.trimmingCharacters(in: .whitespaces).isEmpty
+        let isEmpty = hosts.hosts.isEmpty && hosts.groups.isEmpty
+        let tree = HostTree(groups: hosts.groups, hosts: hosts.hosts, query: state.query)
+        // Not while searching or sorting, nor over 还没有主机.
+        let showsAd = !searching && !state.sorting && !isEmpty
+        VStack(spacing: 0) {
+            header(canSort: !isEmpty && !searching)
+            if isEmpty {
+                noHosts
+            } else {
+                if !state.sorting {
+                    SearchField(
+                        placeholder: String(localized: "搜索主机或分组"), query: $state.query,
+                        focused: $finding
+                    )
+                    .padding(.horizontal, Space.x16)
+                    .padding(.vertical, Space.x4)
+                }
+                ScrollEdge(shown: scrolled)
+                if searching && tree.isEmpty {
+                    nothingFound
+                } else {
+                    list(tree, searching: searching, showsAd: showsAd)
+                        // What is found from its top, and the whole list from
+                        // its own after.
+                        .id(searching)
+                }
+            }
+        }
+        .background(Palette.bg)
+        .loadsAd(.hosts, when: showsAd && !wide)
+        .loadsAd(.wideHosts, when: showsAd && wide)
+        // Each search opens every group again, as the desktop's does.
+        .onChange(of: state.query) {
+            state.foldedInSearch = []
+        }
+        .onChange(of: isEmpty) {
+            state.sorting = false
+        }
+        // ⌘K, once the list is shown.
+        .task(id: model.hostListRequest) {
+            guard model.hostListRequest == .search else {
+                return
+            }
+            model.hostListRequest = nil
+            state.sorting = false
+            if !model.detailBeside {
+                state.chosen = nil
+            }
+            // Not before the field is there to take it.
+            await Task.yield()
+            finding = true
+        }
+    }
+
+    private func header(canSort: Bool) -> some View {
+        PageHeader(
+            String(localized: "主机"), level: wide ? .pane : .page,
+            // Where the sidebar is put away, the way back to it.
+            lead: wide && !model.sidebarVisible
+                ? IconAction(.panelLeftOpen, String(localized: "显示侧栏"), size: Dimens.icon) {
+                    model.setSidebarVisible(true)
+                } : nil
+        ) {
+            let size = wide ? Dimens.icon : Dimens.iconLg
+            if state.sorting {
+                ActionButton(String(localized: "完成"), kind: .plain) {
+                    withAnimation { state.sorting = false }
+                }
+            } else {
+                if canSort {
+                    IconAction(.arrowUpDown, String(localized: "排序"), size: size) {
+                        finding = false
+                        withAnimation { state.sorting = true }
+                    }
+                }
+                IconMenu(
+                    icon: .plus, label: String(localized: "新建"),
+                    items: [
+                        MenuItem(String(localized: "新建主机…"), .server) { actions.newHost(nil) },
+                        MenuItem(String(localized: "新建分组…"), .folderPlus) {
+                            actions.newGroup(nil)
+                        },
+                    ])
+            }
+        }
+    }
+
+    private var noHosts: some View {
+        EmptyPage(
+            icon: .server, title: String(localized: "还没有主机"),
+            text: String(localized: "新建一台主机，或在设置里加入电脑上的云同步。")
+        ) {
+            ActionButton(String(localized: "加入云同步"), kind: .secondary) { model.reviewSync() }
+            ActionButton(String(localized: "新建主机")) { actions.newHost(nil) }
+        }
+    }
+
+    private var nothingFound: some View {
+        let query = state.query.trimmingCharacters(in: .whitespaces)
+        return EmptyPage(title: String(localized: "没有找到“\(query)”")) {
+            ActionButton(String(localized: "清除搜索"), kind: .plain) { state.query = "" }
+        }
+    }
+
+    private func list(_ tree: HostTree, searching: Bool, showsAd: Bool) -> some View {
+        let recent = searching || state.sorting ? [] : model.hosts.recent.prefix(Self.recentShown)
+        // A banner on a phone, a native ad where there is room.
+        let placement = wide ? AdPlacement.wideHosts : .hosts
+        let rows = TreeRow.rows(of: tree) {
+            searching ? !state.foldedInSearch.contains($0.id) : $0.expanded
+        }
+        return List {
+            Group {
+                Color.clear.frame(height: searching || state.sorting ? Space.x8 : Space.x12)
+                if !recent.isEmpty {
+                    VStack(spacing: 0) {
+                        SectionTitle(String(localized: "最近连接"))
+                            .padding(.horizontal, Space.x16)
+                        ScrollView(.horizontal) {
+                            HStack(spacing: Space.x8) {
+                                ForEach(recent, id: \.id) { RecentTile(host: $0, actions: actions) }
+                            }
+                            .padding(.horizontal, Space.x16)
+                        }
+                        .scrollIndicators(.hidden)
+                    }
+                    .padding(.bottom, Space.x16)
+                }
+                if showsAd, model.ads.ad(for: placement) != nil {
+                    AdCard(placement: placement, fill: Palette.chrome)
+                        .padding(.horizontal, Space.x16)
+                        .padding(.bottom, Space.x16)
+                }
+                if !recent.isEmpty {
+                    SectionTitle(String(localized: "全部主机"))
+                        .padding(.horizontal, Space.x16)
+                }
+                ForEach(rows) { row in
+                    item(row, searching: searching)
+                }
+                .onMove(perform: state.sorting ? { move($0, $1, in: rows) } : nil)
+                Color.clear.frame(height: Space.x24)
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowSeparator(.hidden)
+            .listRowBackground(Palette.bg)
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .environment(\.defaultMinListRowHeight, 1)
+        .environment(\.editMode, .constant(state.sorting ? .active : .inactive))
+        .scrollDismissesKeyboard(.immediately)
+        .onLeavingTop { scrolled = $0 }
+        .onDisappear { scrolled = false }
+    }
+
+    @ViewBuilder
+    private func item(_ row: TreeRow, searching: Bool) -> some View {
+        switch row {
+        case .group(let group, let name, let expanded, let count, let depth):
+            GroupItem(
+                group: group, name: name, expanded: expanded, count: count, depth: depth,
+                actions: actions, still: state.sorting
+            ) { expanded in
+                withAnimation(.easeOut(duration: 0.2)) {
+                    expand(group, expanded, searching: searching)
+                }
+            }
+        case .host(let host, let depth):
+            HostItem(
+                host: host, depth: depth, actions: actions, selected: host.id == shown,
+                connects: wide, still: state.sorting)
+        }
+    }
+
+    /// Open or not as the core keeps it, so the desktop's choice comes along
+    /// with sync. A search's results open every group, and fold one for the
+    /// search only, as the desktop's: what is kept stays as it was.
+    private func expand(_ group: HostGroup, _ expanded: Bool, searching: Bool) {
+        if !searching {
+            model.hosts.setExpanded(group, expanded)
+        } else if expanded {
+            state.foldedInSearch.remove(group.id)
+        } else {
+            state.foldedInSearch.insert(group.id)
+        }
+    }
+
+    private func move(_ from: IndexSet, _ to: Int, in rows: [TreeRow]) {
+        if let index = from.first, let drop = TreeRow.drop(moving: index, to: to, in: rows) {
+            model.hosts.move(rows[index].node, to: drop)
+        }
+    }
 }
 
 /// What is about to be deleted, and what goes with it.
@@ -202,151 +340,8 @@ enum HostDeletion {
     }
 }
 
-/// A level of the tree: its groups, each opening onto the level in it, then
-/// its hosts. Dragging orders groups among groups and hosts among hosts, as
-/// the core keeps them.
-private struct HostLevel: View {
-    let tree: HostTree
-    /// Every group opens, and nothing moves.
-    let searching: Bool
-    /// The groups folded in the search's results.
-    @Binding var foldedInSearch: Set<UInt64>
-    let actions: HostActions
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        ForEach(tree.branches) { branch in
-            DisclosureGroup(isExpanded: expanded(branch.group)) {
-                HostLevel(
-                    tree: branch.tree, searching: searching, foldedInSearch: $foldedInSearch,
-                    actions: actions)
-            } label: {
-                GroupRow(group: branch.group, actions: actions)
-            }
-        }
-        .onMove { from, to in
-            move(from, to, among: tree.branches.map { .group(id: $0.group.id) })
-        }
-        .moveDisabled(searching)
-        ForEach(tree.hosts, id: \.id) { host in
-            HostButton(host: host, actions: actions)
-        }
-        .onMove { from, to in
-            move(from, to, among: tree.hosts.map { .host(id: $0.id) })
-        }
-        .moveDisabled(searching)
-    }
-
-    /// Open or not as the core keeps it, so the desktop's choice comes along
-    /// with sync. A search's results open every group, and fold one for the
-    /// search only, as the desktop's: what is kept stays as it was.
-    private func expanded(_ group: HostGroup) -> Binding<Bool> {
-        Binding(
-            get: { searching ? !foldedInSearch.contains(group.id) : group.expanded },
-            set: { expanded in
-                if !searching {
-                    model.hosts.setExpanded(group, expanded)
-                } else if expanded {
-                    foldedInSearch.remove(group.id)
-                } else {
-                    foldedInSearch.insert(group.id)
-                }
-            })
-    }
-
-    private func move(_ from: IndexSet, _ to: Int, among siblings: [TreeNode]) {
-        guard let index = from.first,
-            let drop = HostTree.drop(moving: index, to: to, among: siblings)
-        else {
-            return
-        }
-        model.hosts.move(siblings[index], to: drop)
-    }
-}
-
-private struct GroupRow: View {
-    let group: HostGroup
-    let actions: HostActions
-
-    var body: some View {
-        Label(group.name, systemImage: "folder")
-            .lineLimit(1)
-            .swipeActions {
-                Button("删除", role: .destructive) {
-                    actions.delete(.group(id: group.id))
-                }
-                Button("编辑") {
-                    actions.editGroup(group)
-                }
-                .tint(.blue)
-            }
-            .contextMenu {
-                Button("新建主机…", systemImage: "server.rack") {
-                    actions.newHost(group.id)
-                }
-                Button("新建子分组…", systemImage: "folder.badge.plus") {
-                    actions.newGroup(group.id)
-                }
-                Button("重命名分组…", systemImage: "pencil") {
-                    actions.editGroup(group)
-                }
-                Divider()
-                Button("删除分组", systemImage: "trash", role: .destructive) {
-                    actions.delete(.group(id: group.id))
-                }
-            }
-    }
-}
-
-/// A host's row: tap to connect, except while dragging.
-private struct HostButton: View {
-    let host: Host
-    let actions: HostActions
-    @Environment(\.editMode) private var editMode
-
-    var body: some View {
-        Button {
-            if editMode?.wrappedValue.isEditing != true {
-                actions.connect(host)
-            }
-        } label: {
-            HostRow(host: host)
-        }
-        .tint(.primary)
-        .swipeActions {
-            Button("删除", role: .destructive) {
-                actions.delete(.host(id: host.id))
-            }
-            Button("编辑") {
-                actions.edit(host)
-            }
-            .tint(.blue)
-        }
-        .swipeActions(edge: .leading) {
-            Button("创建副本") {
-                actions.duplicate(host)
-            }
-            .tint(.indigo)
-        }
-        .contextMenu {
-            Button("连接", systemImage: "terminal") {
-                actions.connect(host)
-            }
-            Button("编辑主机…", systemImage: "pencil") {
-                actions.edit(host)
-            }
-            Button("创建副本", systemImage: "plus.square.on.square") {
-                actions.duplicate(host)
-            }
-            Divider()
-            Button("删除", systemImage: "trash", role: .destructive) {
-                actions.delete(.host(id: host.id))
-            }
-        }
-    }
-}
-
-/// A host in the list: its mark, name and where it is.
+/// A host on the pages that are not redrawn yet: its mark, name and where
+/// it is.
 struct HostRow: View {
     let host: Host
 
@@ -367,6 +362,7 @@ struct HostRow: View {
     }
 }
 
+/// What the hosts ask and say over the whole window.
 struct HostListPrompts: ViewModifier {
     @Environment(AppModel.self) private var model
     private var state: HostListState { model.hostListState }
@@ -375,18 +371,7 @@ struct HostListPrompts: ViewModifier {
         let state = model.hostListState
         let hosts = model.hosts
         content
-            .confirmation(
-                Text(verbatim: state.deleting.map { String(localized: "删除“\($0.name)”？") } ?? ""),
-                isPresented: Binding(
-                    get: { state.deleting != nil }, set: { if !$0 { state.deleting = nil } }),
-                presenting: state.deleting
-            ) { deletion in
-                Button("删除", role: .destructive) {
-                    delete(deletion)
-                }
-            } message: { deletion in
-                Text(deletion.message)
-            }
+            .asks(state.deleting.map(question))
             .alert(
                 "出错了",
                 isPresented: Binding(
@@ -402,6 +387,20 @@ struct HostListPrompts: ViewModifier {
             } message: {
                 Text(state.failure ?? hosts.problem ?? "")
             }
+    }
+
+    private func question(_ deletion: HostDeletion) -> Question {
+        let cancel = { state.deleting = nil }
+        return Question(
+            title: String(localized: "删除“\(deletion.name)”？"),
+            text: deletion.message,
+            answers: [
+                Question.Answer(String(localized: "删除"), .danger) {
+                    cancel()
+                    delete(deletion)
+                },
+            ],
+            cancel: cancel)
     }
 
     private func delete(_ deletion: HostDeletion) {

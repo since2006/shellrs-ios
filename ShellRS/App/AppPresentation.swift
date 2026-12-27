@@ -70,9 +70,12 @@ struct AppSheetView: View {
 @Observable
 final class HostListState {
     var query = ""
-    var searchShown = false
+    /// The groups folded in the search's results, for this search only.
     var foldedInSearch: Set<UInt64> = []
-    var editMode = EditMode.inactive
+    /// Rows are dragged where they go, and do nothing else.
+    var sorting = false
+    /// The host a wide window shows, once one is chosen.
+    var chosen: UInt64?
     var deleting: HostDeletion?
     var failure: String?
 }

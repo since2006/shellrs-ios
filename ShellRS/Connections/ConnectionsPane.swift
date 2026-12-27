@@ -129,7 +129,7 @@ private struct FilterMenu<Filter: Hashable>: View {
             .fixedSize()
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .foregroundStyle(narrows ? Color.white : Color.primary)
+            .foregroundStyle(narrows ? Palette.onAccent : Color.primary)
             .background(narrows ? Color.accentColor : Color.secondary.opacity(0.14), in: Capsule())
         }
         .buttonStyle(.plain)

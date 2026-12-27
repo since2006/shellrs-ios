@@ -8,7 +8,7 @@ struct LicensesTests {
     @Test func theBundledListHasWhatTheAppShips() throws {
         let licenses = OpenSourceLicenses.bundled()
         let names = Set(licenses.packages.map(\.name))
-        for shipped in ["SwiftTerm", "russh", "tokio", "uniffi", "Simple Icons"] {
+        for shipped in ["SwiftTerm", "russh", "tokio", "uniffi", "Simple Icons", "JetBrains Mono", "Lucide"] {
             #expect(names.contains(shipped), "\(shipped) is not listed")
         }
         // shell-rs's own crates are the app, not what it uses.

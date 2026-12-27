@@ -34,6 +34,15 @@ struct AppLayoutTests {
         #expect(!AppLayout.compact.fitsBesideTerminal(pane: assistant))
     }
 
+    /// The details of what is chosen in a list beside it, or in its place.
+    @Test func detailsStandBesideAListWhereThereIsRoom() {
+        #expect(!AppLayout(width: 1001, regular: true).fitsDetail(sidebar: true))
+        #expect(AppLayout(width: 1002, regular: true).fitsDetail(sidebar: true))
+        #expect(!AppLayout(width: 780, regular: true).fitsDetail(sidebar: false))
+        #expect(AppLayout(width: 781, regular: true).fitsDetail(sidebar: false))
+        #expect(!AppLayout(width: 1200, regular: false).fitsDetail(sidebar: false))
+    }
+
     @Test func aTerminalAvoidsHorizontalAndVerticalFolds() {
         let bounds = CGRect(x: 0, y: 0, width: 800, height: 600)
         let horizontal = CGRect(x: 0, y: 280, width: 800, height: 40)

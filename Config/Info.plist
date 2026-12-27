@@ -217,6 +217,12 @@
 	<string>$(SHELLRS_NATIVE_AD_UNIT_ID)</string>
 	<key>ShellRSRemoveAdsProductID</key>
 	<string>$(SHELLRS_REMOVE_ADS_PRODUCT_ID)</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>JetBrainsMono-Regular.ttf</string>
+		<string>JetBrainsMono-Medium.ttf</string>
+		<string>JetBrainsMono-Bold.ttf</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

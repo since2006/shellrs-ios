@@ -149,7 +149,7 @@ private struct ClosedBar: View {
                 Button("重新连接") {
                     session.start()
                 }
-                .buttonStyle(.borderedProminent)
+                .filledButton()
                 Button("关闭") {
                     model.close(session)
                 }

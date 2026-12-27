@@ -259,6 +259,12 @@ final class AppModel {
         layout.showsSidebar(requested: sidebarShown, pane: toolBeside?.width)
     }
 
+    /// Whether a list's page has room for the details of what is chosen
+    /// beside it; in the list's place else.
+    var detailBeside: Bool {
+        layout.fitsDetail(sidebar: sidebarVisible)
+    }
+
     /// Whether a wide window has room for a tool beside the terminal: its
     /// bar has 侧栏 then, else a narrow window's 工具 menu.
     var sideToolsFitBeside: Bool {

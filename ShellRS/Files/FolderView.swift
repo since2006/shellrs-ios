@@ -174,7 +174,7 @@ struct FolderView: View {
                 Button("重新连接") {
                     files.open()
                 }
-                .buttonStyle(.borderedProminent)
+                .filledButton()
             }
         case .connected, .reconnecting:
             switch state.listing {

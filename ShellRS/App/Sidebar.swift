@@ -14,17 +14,24 @@ struct Sidebar: View {
         ) {
             Label("状态", systemImage: "gauge.with.dots.needle.50percent")
                 .tag(AppTab.status)
+                .listItemTint(.fixed(Palette.accent))
             Label("主机", systemImage: "server.rack")
                 .tag(AppTab.hosts)
+                .listItemTint(.fixed(Palette.accent))
             Label("终端", systemImage: "terminal")
                 .badge(model.sessions.count)
                 .tag(AppTab.terminals)
+                .listItemTint(.fixed(Palette.accent))
             Label("凭据", systemImage: "key")
                 .tag(AppTab.credentials)
+                .listItemTint(.fixed(Palette.accent))
             Label("设置", systemImage: model.sync.attention == nil ? "gear" : "gear.badge")
                 .symbolRenderingMode(.multicolor)
                 .tag(AppTab.settings)
         }
+        // The system writes white on the row chosen, which the dark accent is
+        // too light for.
+        .tint(Palette.fixed(0xFF00_756B))
         .navigationTitle(Text(verbatim: "ShellRS"))
         .safeAreaInset(edge: .bottom) {
             if let attention = model.sync.attention {

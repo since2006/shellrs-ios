@@ -8,6 +8,10 @@ struct AppLayout: Equatable {
     static let filesMinimum = 320.0
     /// AI 助手 beside a terminal: wider than the files, as the desktop's.
     static let assistantMinimum = 360.0
+    /// A list with the details of what is chosen in it beside it, and the
+    /// least those take.
+    static let listWidth = 380.0
+    static let detailMinimum = 400.0
     static let divider = 1.0
 
     let width: Double
@@ -27,6 +31,13 @@ struct AppLayout: Equatable {
     /// A terminal and a pane `pane` wide beside it, the sidebar put away.
     func fitsBesideTerminal(pane: Double) -> Bool {
         isWide && width >= Self.terminalMinimum + pane + Self.divider
+    }
+
+    /// A list and the details of what is chosen in it side by side, the
+    /// sidebar beside them if it shows.
+    func fitsDetail(sidebar: Bool) -> Bool {
+        let beside = sidebar ? Self.sidebarMinimum + Self.divider : 0
+        return isWide && width >= beside + Self.listWidth + Self.divider + Self.detailMinimum
     }
 
     var fitsThreeColumns: Bool {

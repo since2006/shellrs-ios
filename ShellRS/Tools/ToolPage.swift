@@ -237,7 +237,7 @@ struct ToolTabs<Tab: Hashable>: View {
                             .monospacedDigit()
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .foregroundStyle(selected ? Color.white : Color.primary)
+                            .foregroundStyle(selected ? Palette.onAccent : Color.primary)
                             .background(
                                 selected ? Color.accentColor : Color.secondary.opacity(0.14), in: Capsule())
                     }
