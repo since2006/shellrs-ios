@@ -1,7 +1,5 @@
 import Observation
 import ShellRSCore
-import SwiftUI
-import UniformTypeIdentifiers
 
 /// Per-folder interaction state outlives the pane/screen that happens to show it.
 @MainActor
@@ -26,10 +24,14 @@ final class FolderState {
     }
 
     var listing = Listing.loading
-    var selection = Set<String>()
-    var editMode = EditMode.inactive
-    var naming: Naming?
-    var name = ""
+    /// The names chosen, while 选择 is on.
+    var selection: Set<String>?
+    private(set) var naming: Naming?
+    var name = "" {
+        didSet { if name != oldValue { problem = nil } }
+    }
+    /// Why `name` will not do.
+    private(set) var problem: String?
     var deleting: [String] = []
     var importing = false
     var trouble: Trouble?
@@ -42,36 +44,36 @@ final class FolderState {
 
     // MARK: Changing
 
-    var namingTitle: Text {
-        switch naming {
-        case .rename(let original):
-            Text("重命名「\(original)」")
-        case .newFolder, nil:
-            Text("新建文件夹")
-        }
+    /// Asks for a name, the one there now to type over.
+    func ask(for naming: Naming) {
+        name =
+            switch naming {
+            case .newFolder: String(localized: "新建文件夹")
+            case .rename(let original): original
+            }
+        problem = nil
+        self.naming = naming
     }
 
-    var deletingTitle: String {
-        deleting.count == 1
-            ? String(localized: "删除「\(deleting[0])」？")
-            : String(localized: "删除 \(deleting.count) 个项目？")
+    func stopNaming() {
+        naming = nil
     }
 
-    func commit(_ naming: Naming, files: FilesModel, folder: String) {
+    /// Takes the name typed: one that will not do says why, and stays to be
+    /// changed.
+    func commit(files: FilesModel, folder: String) {
+        guard let naming else { return }
         let original: String? =
             switch naming {
             case .rename(let original): original
             case .newFolder: nil
             }
-        let failed =
-            original == nil ? String(localized: "新建失败") : String(localized: "重命名失败")
-        if name == original {
-            return
+        if name != original {
+            problem = FileName.problem(name, among: entries.map(\.name))
+            if problem != nil { return }
         }
-        if let problem = FileName.problem(name, among: entries.map(\.name)) {
-            trouble = Trouble(title: failed, message: problem)
-            return
-        }
+        self.naming = nil
+        if name == original { return }
         let name = name
         Task {
             do {
@@ -81,14 +83,16 @@ final class FolderState {
                     try await files.createFolder(name, in: folder)
                 }
             } catch {
-                trouble = Trouble(title: failed, message: Describe.ssh(error))
+                trouble = Trouble(
+                    title: original == nil
+                        ? String(localized: "新建失败") : String(localized: "重命名失败"),
+                    message: Describe.ssh(error))
             }
         }
     }
 
     func delete(_ names: [String], files: FilesModel, folder: String) {
-        editMode = .inactive
-        selection = []
+        selection = nil
         Task {
             do {
                 try await files.delete(names, in: folder)
@@ -100,67 +104,22 @@ final class FolderState {
     }
 }
 
-struct FolderPrompts: ViewModifier {
-    let files: FilesModel
-    let folder: String
-
-    func body(content: Content) -> some View {
-        @Bindable var state = files.folderState(for: folder)
-        content
-            .alert(
-                state.namingTitle,
-                isPresented: Binding(
-                    get: { state.naming != nil }, set: { if !$0 { state.naming = nil } }),
-                presenting: state.naming
-            ) { naming in
-                TextField("名称", text: $state.name)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                if naming == .newFolder {
-                    Button("创建") {
-                        state.commit(naming, files: files, folder: folder)
-                    }
-                } else {
-                    Button("重命名") {
-                        state.commit(naming, files: files, folder: folder)
-                    }
-                }
-                Button("取消", role: .cancel) {}
-            }
-            .confirmation(
-                Text(verbatim: state.deletingTitle),
-                isPresented: Binding(
-                    get: { !state.deleting.isEmpty }, set: { if !$0 { state.deleting = [] } })
-            ) {
-                Button("删除", role: .destructive) {
-                    state.delete(state.deleting, files: files, folder: folder)
-                }
-            } message: {
-                Text("远程文件无法恢复，目录会连同其中全部内容一起删除。")
-            }
-            .fileImporter(
-                isPresented: $state.importing, allowedContentTypes: [.item],
-                allowsMultipleSelection: true
-            ) { result in
-                switch result {
-                case .success(let urls):
-                    Task {
-                        await files.upload(urls, to: folder)
-                    }
-                case .failure(let error):
-                    state.trouble = FolderState.Trouble(
-                        title: String(localized: "无法上传"), message: error.localizedDescription)
-                }
-            }
-            .alert(
-                state.trouble?.title ?? "",
-                isPresented: Binding(
-                    get: { state.trouble != nil }, set: { if !$0 { state.trouble = nil } }),
-                presenting: state.trouble
-            ) { _ in
-                Button("好") {}
-            } message: { trouble in
-                Text(trouble.message)
-            }
+/// What is wrong with a name typed for a remote file, as the desktop says
+/// it.
+enum FileName {
+    static func problem(_ name: String, among existing: [String]) -> String? {
+        if name.isEmpty {
+            return String(localized: "名称不能为空")
+        }
+        if name == "." || name == ".." {
+            return String(localized: "名称不能是「.」或「..」")
+        }
+        if name.contains("/") {
+            return String(localized: "名称不能包含「/」")
+        }
+        if existing.contains(name) {
+            return String(localized: "已有名为「\(name)」的项目")
+        }
+        return nil
     }
 }

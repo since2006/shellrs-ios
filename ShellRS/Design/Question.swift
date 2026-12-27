@@ -26,17 +26,23 @@ struct Question {
     var stacked = false
     var cancelText = String(localized: "取消")
     let cancel: () -> Void
+
+    /// Something went wrong, said until the user has seen it.
+    static func problem(_ title: String, _ text: String, seen: @escaping () -> Void) -> Question {
+        Question(title: title, text: text, answers: [], cancelText: String(localized: "好"), cancel: seen)
+    }
 }
 
 extension View {
     /// Asks `question` over itself, where it covers the window, while there
-    /// is one.
-    func asks(_ question: Question?) -> some View {
+    /// is one; `dark` over a terminal, as that is.
+    func asks(_ question: Question?, dark: Bool = false) -> some View {
         overlay {
             ZStack {
                 if let question {
                     QuestionDialog(question: question) {}
                         .transition(.opacity)
+                        .transformEnvironment(\.colorScheme) { if dark { $0 = .dark } }
                 }
             }
             .animation(.easeOut(duration: pressTime), value: question == nil)

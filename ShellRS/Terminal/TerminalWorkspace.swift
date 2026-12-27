@@ -61,21 +61,20 @@ struct SideToolPane: View {
 /// terminal shown, each its own.
 struct FilesPane: View {
     let session: TerminalSession
-    @Environment(AppModel.self) private var model
 
     var body: some View {
         // As the files say it once opened on a closed terminal: not opened
         // here, as that would open them for nothing.
         if session.files == nil, session.isClosed {
-            ContentUnavailableView {
-                Label("SFTP 已断开", systemImage: "bolt.horizontal")
-            } description: {
-                Text("终端未连接，重新连接终端后才能浏览文件")
+            VStack(spacing: 0) {
+                ToolBar(title: String(localized: "文件")) {}
+                EmptyPage(
+                    icon: .unplug, title: String(localized: "SFTP 已断开"),
+                    text: String(localized: "终端未连接，重新连接终端后才能浏览文件")
+                ) {}
             }
         } else {
-            FilesView(files: session.openFiles()) {
-                model.showsFiles = false
-            }
+            FilesView(files: session.openFiles())
         }
     }
 }

@@ -1,173 +1,105 @@
 import QuickLook
 import SwiftUI
+import UIKit
 
 /// What the user downloaded from a host, on this device: its folder in
-/// 已下载的文件, laid out as on the server. Tap a file to look at it, share
-/// it or delete it. The Files app shows the same folders.
+/// 已下载的文件, laid out as on the server. Tap a file to look at it; hold it
+/// to share it, or swipe to delete it. The Files app shows the same folders.
 struct DownloadsView: View {
-    let folder: URL
-    var title: String?
-    /// Read again when it changes: a download finished.
-    var revision = 0
-
-    @State private var items: [LocalItem] = []
-    @State private var preview: URL?
-    @State private var deleting: LocalItem?
-    @State private var failure: String?
+    let folder: DownloadsFolder
+    let files: FilesModel
+    @State private var scrolled = false
 
     var body: some View {
-        List {
-            ForEach(items) { item in
-                Group {
-                    if item.isFolder {
-                        NavigationLink {
-                            DownloadsView(folder: item.url, title: item.name, revision: revision)
-                        } label: {
-                            LocalRow(item: item)
-                        }
-                    } else {
-                        Button {
-                            preview = item.url
-                        } label: {
-                            LocalRow(item: item)
-                        }
-                        .tint(.primary)
-                    }
+        @Bindable var folder = folder
+        let items = folder.items ?? []
+        VStack(spacing: 0) {
+            ToolBar(title: folder.title ?? String(localized: "已下载的文件"), lead: .back(files)) {}
+            ScrollEdge(shown: scrolled)
+            List {
+                SwiftUI.Group {
+                    ForEach(items) { row($0) }
+                    Color.clear.frame(height: Space.x16)
                 }
-                .swipeActions {
-                    Button("删除", role: .destructive) {
-                        deleting = item
-                    }
-                }
-                .contextMenu {
-                    ShareLink(item: item.url)
-                    Divider()
-                    Button("删除", systemImage: "trash", role: .destructive) {
-                        deleting = item
-                    }
+                .fileRows()
+            }
+            .fileList()
+            .onLeavingTop { scrolled = $0 }
+            .refreshable { folder.load() }
+            .overlay {
+                if folder.items?.isEmpty == true {
+                    EmptyWords(
+                        icon: .download, title: String(localized: "还没有下载的文件"),
+                        text: String(localized: "「文件」App 的 ShellRS 文件夹里也能看到下载的文件。")
+                    ) {}
+                    .allowsHitTesting(false)
                 }
             }
         }
-        .overlay {
-            if items.isEmpty {
-                ContentUnavailableView {
-                    Label("还没有下载的文件", systemImage: "arrow.down.circle")
-                } description: {
-                    Text("「文件」App 的 ShellRS 文件夹里也能看到下载的文件。")
-                }
+        // Read again when a download finished.
+        .task(id: files.downloads) { folder.load() }
+        .quickLookPreview($folder.preview, in: items.filter { !$0.isFolder }.map(\.url))
+        .sheet(item: $folder.sharing) { item in
+            ShareSheet(url: item.url)
+                .presentationDetents([.medium, .large])
+        }
+    }
+
+    private func row(_ item: LocalItem) -> some View {
+        HoldButton(source: item.id) {
+            let delete = MenuItem(String(localized: "删除"), .trash, danger: true) {
+                folder.deleting = item
             }
-        }
-        .navigationTitle(title ?? String(localized: "已下载的文件"))
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: revision) {
-            load()
-        }
-        .refreshable {
-            load()
-        }
-        .quickLookPreview($preview, in: items.filter { !$0.isFolder }.map(\.url))
-        .confirmation(
-            Text(verbatim: deleting.map { String(localized: "删除“\($0.name)”？") } ?? ""),
-            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-            presenting: deleting
-        ) { item in
-            Button("删除", role: .destructive) {
-                delete(item)
-            }
-        } message: { item in
+            return [MenuItem(String(localized: "分享"), .share) { folder.sharing = item }, .rule, delete]
+        } action: {
             if item.isFolder {
-                Text("文件夹会连同其中全部内容一起删除，无法恢复。")
+                files.show(.downloads(DownloadsFolder(url: item.url, title: item.name)))
             } else {
-                Text("删除后无法恢复。")
+                folder.preview = item.url
             }
+        } content: {
+            FileRow(name: item.name, folder: item.isFolder, details: item.details)
         }
-        .alert(
-            "删除失败", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
-        ) {
-            Button("好") {}
-        } message: {
-            Text(failure ?? "")
+        .swipeActions {
+            SwipeAction("删除", .trash, Palette.dangerFill) { folder.deleting = item }
         }
-    }
-
-    private func load() {
-        items = LocalItem.list(folder)
-    }
-
-    private func delete(_ item: LocalItem) {
-        do {
-            try FileManager.default.removeItem(at: item.url)
-        } catch {
-            failure = error.localizedDescription
-        }
-        load()
     }
 }
 
-/// A file or folder on this device.
-struct LocalItem: Identifiable {
+/// The system's own way to hand a file on.
+private struct ShareSheet: UIViewControllerRepresentable {
     let url: URL
-    let isFolder: Bool
-    let size: Int?
-    let modified: Date?
 
-    var id: URL { url }
-    var name: String { url.lastPathComponent }
-
-    /// What `folder` holds, folders first, without the hidden ones or the
-    /// partial files of downloads under way.
-    static func list(_ folder: URL) -> [LocalItem] {
-        let keys: [URLResourceKey] = [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey]
-        let urls =
-            (try? FileManager.default.contentsOfDirectory(
-                at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])) ?? []
-        return
-            urls
-            .filter { $0.pathExtension != "filepart" }
-            .map { url in
-                let values = try? url.resourceValues(forKeys: Set(keys))
-                return LocalItem(
-                    url: url, isFolder: values?.isDirectory ?? false, size: values?.fileSize,
-                    modified: values?.contentModificationDate)
-            }
-            .sorted { a, b in
-                if a.isFolder != b.isFolder {
-                    return a.isFolder
-                }
-                return a.name.localizedStandardCompare(b.name) == .orderedAscending
-            }
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
     }
+
+    func updateUIViewController(_ sheet: UIActivityViewController, context: Context) {}
 }
 
-private struct LocalRow: View {
-    let item: LocalItem
+/// What a swiped row offers.
+struct SwipeAction: View {
+    let title: LocalizedStringKey
+    let icon: Lucide
+    let fill: Color
+    let action: () -> Void
+
+    init(_ title: LocalizedStringKey, _ icon: Lucide, _ fill: Color, action: @escaping () -> Void) {
+        self.title = title
+        self.icon = icon
+        self.fill = fill
+        self.action = action
+    }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: item.isFolder ? "folder.fill" : "doc")
-                .font(.title2)
-                .foregroundStyle(item.isFolder ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
-                .frame(width: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item.name)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text(verbatim: details)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        // Not `.destructive`: that takes the row away before it is asked.
+        Button(action: action) {
+            Label {
+                Text(title)
+            } icon: {
+                icon.image()
             }
         }
-        .padding(.vertical, 2)
-    }
-
-    private var details: String {
-        var parts: [String] = []
-        if !item.isFolder, let size = item.size {
-            parts.append(Format.size(UInt64(max(size, 0))))
-        }
-        if let modified = item.modified {
-            parts.append(Format.date(modified))
-        }
-        return parts.joined(separator: " · ")
+        .tint(fill)
     }
 }

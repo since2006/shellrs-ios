@@ -88,7 +88,26 @@ struct TransferEntry: Identifiable, Equatable {
     fileprivate(set) var started = false
     fileprivate(set) var removal: Removal?
     /// The engine's last word on this batch.
-    fileprivate(set) var progress: TransferProgress?
+    fileprivate(set) var progress: TransferProgress? {
+        didSet { items = Self.items(progress) }
+    }
+    /// How each item of several ended, those that failed first, once the
+    /// batch is not under way: of a single one, the batch says it all.
+    private(set) var items: [TransferDetail] = []
+
+    init(id: Int, job: TransferJob) {
+        self.id = id
+        self.job = job
+    }
+
+    private static func items(_ progress: TransferProgress?) -> [TransferDetail] {
+        guard let progress, progress.phase == .stopped || progress.phase == .completed,
+            progress.details.count > 1
+        else { return [] }
+        return [.failed, .skipped, .done].flatMap { outcome in
+            progress.details.filter { $0.outcome == outcome }
+        }
+    }
 
     var state: State {
         if removal != nil {
@@ -135,6 +154,19 @@ struct TransferEntry: Identifiable, Equatable {
                 return String(localized: "已移出")
             }
         }
+    }
+
+    /// Why nothing of it was copied: what its first item failed for, or why
+    /// it could not start.
+    var failure: String? {
+        if case .notStarted = removal {
+            return status
+        }
+        guard state == .done, let progress, progress.failed > 0,
+            progress.succeeded + progress.skipped == 0
+        else { return nil }
+        let reason = progress.details.first { $0.outcome == .failed }?.reason
+        return reason.map(Describe.failure) ?? status
     }
 
     /// `0.294` as 「29%」.

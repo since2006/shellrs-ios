@@ -23,6 +23,8 @@ final class FilesModel {
     private(set) var home = "/"
     /// The folders shown above `/`, deepest last.
     var path: [String] = []
+    /// The pages over the folder, the last on top.
+    private(set) var pages: [FilesPage] = []
     @ObservationIgnored private var folderStates: [String: FolderState] = [:]
 
     func folderState(for folder: String) -> FolderState {
@@ -222,6 +224,91 @@ final class FilesModel {
         state = .disconnected(reason)
         endBackgroundTask()
         abandonIfStopped()
+    }
+
+    // MARK: Going about
+
+    /// One of what shows over `/`.
+    enum Step: Hashable {
+        case folder(String)
+        case page(FilesPage)
+    }
+
+    /// The folders gone into, and the pages over the last.
+    var steps: [Step] {
+        get { path.map(Step.folder) + pages.map(Step.page) }
+        set {
+            let left = pages
+            path = newValue.compactMap { if case .folder(let folder) = $0 { folder } else { nil } }
+            pages = newValue.compactMap { if case .page(let page) = $0 { page } else { nil } }
+            for case .details(let file) in left where !pages.contains(.details(file)) {
+                // Shown later, what still comes down to look at would only be
+                // in the way.
+                if let running = running(file), running.job.isPreview {
+                    abandon(running.id)
+                }
+            }
+        }
+    }
+
+    func show(_ page: FilesPage) {
+        pages.append(page)
+    }
+
+    /// Back to what is under the page shown, or up a folder.
+    func back() {
+        if !steps.isEmpty {
+            steps.removeLast()
+        }
+    }
+
+    /// Whether it asks the user something over the window, or shows what is
+    /// in a file.
+    var asks: Bool {
+        if question != nil || notice != nil || preview != nil { return true }
+        let folder = folderState(for: path.last ?? "/")
+        if folder.naming != nil || folder.importing || !folder.deleting.isEmpty || folder.trouble != nil {
+            return true
+        }
+        return switch pages.last {
+        case .details(let file): file.confirming
+        case .downloads(let folder): folder.asks
+        case .transfers, nil: false
+        }
+    }
+
+    /// The batch started from `file`'s details.
+    func started(_ file: FileDetails) -> TransferEntry? {
+        file.job.flatMap { job in queue.entries.first { $0.id == job } }
+    }
+
+    /// That batch while it has not ended.
+    func running(_ file: FileDetails) -> TransferEntry? {
+        started(file).flatMap { $0.state.isFinished ? nil : $0 }
+    }
+
+    /// From this size a preview asks first, as it brings the whole file down:
+    /// the desktop's limit for previewing a picture.
+    static let largeSize: UInt64 = 20 << 20
+
+    /// Shows what is in `file` at once, unless that brings a large one down,
+    /// which asks first; not when the copy in 已下载的文件 is the same.
+    func askToPreview(_ file: FileDetails) {
+        let entry = file.entry
+        if entry.kind == .file, entry.size >= Self.largeSize, downloaded(file.path, as: entry) == nil {
+            file.confirming = true
+        } else {
+            preview(file)
+        }
+    }
+
+    func preview(_ file: FileDetails) {
+        file.confirming = false
+        file.job = preview(file.path, as: file.entry)
+    }
+
+    func download(_ file: FileDetails) {
+        file.job = download([file.path])
     }
 
     // MARK: Browsing and changing

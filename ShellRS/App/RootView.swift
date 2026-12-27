@@ -120,9 +120,10 @@ private struct ActiveTransferPrompts: ViewModifier {
     func body(content: Content) -> some View {
         // Do not replace the content subtree when a file model opens or closes.
         content.modifier(
-            WindowTransferPrompts(
-                files: model.shownSession?.files,
-                active: model.showsFiles && model.sheet == nil
-                    && model.terminalShown))
+            FilesPrompts(
+                files: model.showsFiles && model.sheet == nil && model.terminalShown
+                    ? model.shownSession?.files : nil,
+                // The panel is a phone's terminal's, which is dark.
+                dark: model.sideToolInPanel))
     }
 }

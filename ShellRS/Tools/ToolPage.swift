@@ -25,37 +25,97 @@ struct ToolPage<Actions: View, Content: View>: View {
 }
 
 /// The first line of a tool: its name, a line about what it is on, and what
-/// it does.
+/// it does. A page under another in it has the way back as its `lead`; with
+/// a `menu`, the name opens it.
 struct ToolBar<Actions: View>: View {
     let title: String
     var subtitle: String?
     var subtitleColor = Palette.textMuted
+    var lead: IconAction?
+    var menu: TitleMenu?
     @ViewBuilder let actions: () -> Actions
+
+    /// What the name opens, and what VoiceOver calls that.
+    struct TitleMenu {
+        let label: String
+        let items: () -> [MenuItem]
+    }
 
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: title)
-                    .type(.panelTitle)
-                    .lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
-                if let subtitle, !subtitle.isEmpty {
-                    Text(verbatim: subtitle)
-                        .type(.dataSm, subtitleColor)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+            lead
+            Group {
+                if let menu {
+                    TitleButton(menu: menu) { words }
+                } else {
+                    words
                 }
             }
-            .padding(.vertical, Space.x4)
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 0) { actions() }
                 .labelStyle(.iconOnly)
                 .menuStyle(.button)
                 .buttonStyle(ToolButtonStyle())
         }
-        .padding(.leading, Space.x20)
+        .padding(.leading, lead == nil ? Space.x20 : Space.x4)
         .padding(.trailing, Space.x8)
         .frame(minHeight: Dimens.header)
+    }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Space.x6) {
+                Text(verbatim: title)
+                    .type(.panelTitle)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .accessibilityAddTraits(.isHeader)
+                if menu != nil {
+                    LucideIcon(
+                        .chevronDown, size: 18, color: Palette.textMuted,
+                        weight: Lucide.Weight.strong)
+                }
+            }
+            if let subtitle, !subtitle.isEmpty {
+                Text(verbatim: subtitle)
+                    .type(.dataSm, subtitleColor)
+                    .lineLimit(1)
+                    .truncationMode(menu == nil ? .middle : .head)
+            }
+        }
+        .padding(.vertical, Space.x4)
+    }
+
+    private struct TitleButton<Words: View>: View {
+        let menu: TitleMenu
+        @ViewBuilder let words: Words
+        @Environment(Floating.self) private var floating
+        @Environment(\.colorScheme) private var scheme
+        @State private var frame = CGRect.zero
+
+        var body: some View {
+            let source = "title"
+            Button {
+                floating.show(menu.items(), at: .below(frame), from: source, scheme: scheme)
+            } label: {
+                words
+                    .padding(.horizontal, Space.x8)
+                    .frame(minHeight: Dimens.touch)
+            }
+            .buttonStyle(
+                PressStyle(
+                    resting: floating.shown?.source == AnyHashable(source) ? Palette.selected : .clear)
+            )
+            .accessibilityHint(menu.label)
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                frame = $0
+            }
+            // The press goes a little past the words, which stay in line with
+            // those of the other tools.
+            .padding(.horizontal, -Space.x8)
+        }
     }
 }
 

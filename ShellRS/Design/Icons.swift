@@ -79,6 +79,25 @@ struct LucideIcon: View {
     }
 }
 
+/// A folder: with the marks of the hosts, the only icon that has a color of
+/// its own.
+struct FolderIcon: View {
+    var size: CGFloat = 24
+
+    var body: some View {
+        let scale = size / 24
+        let path = Lucide.folder.path.applying(CGAffineTransform(scaleX: scale, y: scale))
+        path
+            .fill(Palette.folder)
+            .stroke(
+                Palette.folderLine,
+                style: StrokeStyle(
+                    lineWidth: Lucide.Weight.normal * scale, lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
 extension Lucide {
     /// For what takes only a picture: a swiped row's buttons, the system's
     /// menus.

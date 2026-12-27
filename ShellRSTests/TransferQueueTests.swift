@@ -87,6 +87,50 @@ struct TransferQueueTests {
         #expect(queue.entries[1].status == String(localized: "已丢弃续传进度"))
     }
 
+    /// A batch none of which was copied says why; one some of which was only
+    /// says how many were not.
+    @Test func aFailedBatchSaysWhy() {
+        var queue = TransferQueue()
+        queue.push(upload("a"))
+        queue.startNext()
+        #expect(queue.entries[0].failure == nil)
+        report(&queue, .completed, failed: 1)
+        #expect(queue.entries[0].failure == String(localized: "部分失败（\(1) 项）"))
+
+        queue.push(upload("b"))
+        queue.startNext()
+        var partly = progress(.completed, failed: 1)
+        partly.succeeded = 2
+        queue.onProgress(partly)
+        #expect(queue.entries[1].failure == nil)
+
+        queue.push(upload("c"))
+        queue.startNext()
+        queue.abandonHead(.notStarted("denied"))
+        #expect(queue.entries[2].failure == String(localized: "无法开始：\("denied")"))
+    }
+
+    /// What needs looking at comes first; a batch of one has nothing more to
+    /// say than its row does.
+    @Test func theItemsThatFailedComeFirst() {
+        func ended(_ outcomes: TransferOutcome...) -> TransferProgress {
+            var ended = progress(.completed)
+            ended.details = outcomes.enumerated().map { index, outcome in
+                TransferDetail(path: "/srv/\(index)", outcome: outcome, reason: nil)
+            }
+            return ended
+        }
+        var queue = TransferQueue()
+        queue.push(upload("a"))
+        queue.startNext()
+        queue.onProgress(ended(.done, .skipped, .done, .failed))
+        #expect(queue.entries[0].items.map(\.path) == ["/srv/3", "/srv/1", "/srv/0", "/srv/2"])
+        queue.push(upload("b"))
+        queue.startNext()
+        queue.onProgress(ended(.failed))
+        #expect(queue.entries[1].items.isEmpty)
+    }
+
     /// A session that went away under a batch stops it; the next session
     /// has to be handed it again.
     @Test func aBatchTheEngineLostStopsAndStartsOver() {

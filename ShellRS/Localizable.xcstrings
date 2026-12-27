@@ -783,16 +783,6 @@
         }
       }
     },
-    "丢弃续传进度": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Discard partial transfer"
-          }
-        }
-      }
-    },
     "两次输入的同步密码不一样。": {
       "localizations": {
         "en": {
@@ -5883,16 +5873,6 @@
         }
       }
     },
-    "等前面的传输完成": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Waits for the transfers ahead"
-          }
-        }
-      }
-    },
     "等待中": {
       "localizations": {
         "en": {
@@ -6733,28 +6713,6 @@
         }
       }
     },
-    "还有 %lld 批": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld more batch"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld more batches"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "还没有。在另一台设备上开启同步，选同一个文件夹。": {
       "localizations": {
         "en": {
@@ -7395,16 +7353,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose hosts to see their CPU, memory, network and disks here. Only Linux hosts are supported for now."
-          }
-        }
-      }
-    },
-    "逐项结果": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Item results"
           }
         }
       }
@@ -14247,6 +14195,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gridline"
+          }
+        }
+      }
+    },
+    "上一级": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Up"
+          }
+        }
+      }
+    },
+    "上传": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload"
+          }
+        }
+      }
+    },
+    "已下载，在「已下载的文件」里": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloaded. It is in Downloads."
+          }
+        }
+      }
+    },
+    "%lld 批没传完": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld unfinished batch"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld unfinished batches"
+                }
+              }
+            }
           }
         }
       }

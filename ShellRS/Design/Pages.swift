@@ -171,6 +171,30 @@ struct EmptyWords<Actions: View>: View {
     }
 }
 
+/// That something is on its way, in the middle of its page: said once it
+/// takes a moment.
+struct WaitingPage: View {
+    let text: String
+    @State private var late = false
+
+    var body: some View {
+        VStack(spacing: Space.x12) {
+            ProgressView()
+                .tint(Palette.accent)
+            Text(text)
+                .type(.body, Palette.textSoft)
+                .multilineTextAlignment(.center)
+        }
+        .padding(Space.x24)
+        .opacity(late ? 1 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task {
+            try? await Task.sleep(for: .milliseconds(300))
+            late = true
+        }
+    }
+}
+
 extension View {
     /// Says whether what scrolls in it is away from its top, for the line
     /// under what stays in place over it. Never before iOS 18.

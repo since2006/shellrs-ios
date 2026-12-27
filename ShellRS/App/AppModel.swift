@@ -307,13 +307,8 @@ final class AppModel {
         guard sheet == nil, sessionAsking == nil, !(sideToolInPanel && panelIsFull) else {
             return false
         }
-        if showsFiles, let files = shownSession?.files {
-            let folder = files.folderState(for: files.path.last ?? "/")
-            if folder.naming != nil || folder.importing || !folder.deleting.isEmpty
-                || files.question != nil || files.preview != nil || files.notice != nil
-            {
-                return false
-            }
+        if showsFiles, let files = shownSession?.files, files.asks {
+            return false
         }
         return hostListState.deleting == nil && credentialListState.deleting == nil
     }
@@ -622,13 +617,6 @@ final class AppModel {
     }
 
     private func end(_ session: TerminalSession) {
-        if let files = session.files {
-            switch sheet {
-            case .transfers(let owner), .downloads(let owner), .file(let owner, _):
-                if owner === files { sheet = nil }
-            default: break
-            }
-        }
         session.files?.end()
         session.assistant?.end()
         session.disconnect()

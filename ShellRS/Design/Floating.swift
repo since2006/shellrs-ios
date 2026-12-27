@@ -318,6 +318,7 @@ private struct Holds: ViewModifier {
     let items: () -> [MenuItem]
     let source: AnyHashable
     @Environment(Floating.self) private var floating
+    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
         content
@@ -333,7 +334,7 @@ private struct Holds: ViewModifier {
     private func show(_ point: CGPoint) {
         let items = items()
         if !items.isEmpty {
-            floating.show(items, at: .at(point), from: source)
+            floating.show(items, at: .at(point), from: source, scheme: scheme)
         }
     }
 }

@@ -597,8 +597,8 @@ struct AppModelTests {
         let files = session.openFiles()
         files.path = ["/tmp", "/tmp/work"]
         let folder = files.folderState(for: "/tmp/work")
+        folder.ask(for: .newFolder)
         folder.name = "unfinished-name"
-        folder.naming = .newFolder
         folder.selection = ["one.txt"]
         model.showsFiles = true
         #expect(model.sidebarFull)

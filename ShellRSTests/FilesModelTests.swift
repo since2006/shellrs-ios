@@ -75,6 +75,107 @@ struct FilesModelTests {
         #expect(try Data(contentsOf: copy) == Data("hello".utf8))
     }
 
+    private func files() -> FilesModel {
+        FilesModel(
+            downloadsFolder: FileManager.default.temporaryDirectory
+                .appending(path: "shellrs-tests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        ) {
+            throw SshError.NotConnected
+        }
+    }
+
+    private func entry(size: UInt64 = 5) -> DirectoryEntry {
+        DirectoryEntry(
+            name: "notes.txt", kind: .file, size: size, modified: nil, permissions: nil, owner: nil,
+            group: nil, targetKind: nil)
+    }
+
+    /// Back leaves the page on top, then the folder, down to `/`; a swipe
+    /// from the edge takes the stack's last away the same.
+    @Test func backGoesFromPagesToFolders() {
+        let files = files()
+        files.path = RemotePath.ancestors(of: "/srv/apps")
+        files.show(.transfers)
+        files.show(.downloads(DownloadsFolder(url: files.downloadsFolder)))
+        files.back()
+        #expect(files.pages == [.transfers])
+        #expect(files.steps == [.folder("/srv"), .folder("/srv/apps"), .page(.transfers)])
+        files.steps.removeLast()
+        #expect(files.pages.isEmpty)
+        #expect(files.path == ["/srv", "/srv/apps"])
+        files.back()
+        files.back()
+        files.back()
+        #expect(files.steps.isEmpty)
+    }
+
+    /// A file's details bring it down to look at only when asked, a large one
+    /// after another yes; leaving them gives that up, but not a download.
+    @Test func leavingAFilesDetailsGivesUpItsPreview() {
+        let files = files()
+        defer { try? FileManager.default.removeItem(at: files.downloadsFolder) }
+        let small = FileDetails(path: "/srv/notes.txt", entry: entry())
+        files.show(.details(small))
+        #expect(files.running(small) == nil)
+        files.askToPreview(small)
+        #expect(!small.confirming)
+        #expect(files.running(small)?.job.isPreview == true)
+        files.back()
+        #expect(files.queue.entries.isEmpty)
+
+        let large = FileDetails(path: "/srv/notes.txt", entry: entry(size: FilesModel.largeSize))
+        files.show(.details(large))
+        files.askToPreview(large)
+        #expect(large.confirming)
+        #expect(files.asks)
+        #expect(files.queue.entries.isEmpty)
+        files.preview(large)
+        #expect(!files.asks)
+        #expect(files.running(large)?.job.isPreview == true)
+        files.back()
+        #expect(files.queue.entries.isEmpty)
+
+        files.show(.details(large))
+        files.download(large)
+        files.back()
+        #expect(files.queue.entries.count == 1)
+    }
+
+    /// A name that will not do says why and stays to be changed, until it is
+    /// changed; the one there already is no change.
+    @Test func aNameThatWillNotDoStays() {
+        let files = files()
+        let state = files.folderState(for: "/srv")
+        state.listing = .loaded([entry()])
+        state.ask(for: .newFolder)
+        state.name = "notes.txt"
+        #expect(files.path.isEmpty && !files.asks)
+        files.path = ["/srv"]
+        #expect(files.asks)
+        state.commit(files: files, folder: "/srv")
+        #expect(state.problem == String(localized: "已有名为「\("notes.txt")」的项目"))
+        #expect(state.naming == .newFolder)
+        state.name = "notes"
+        #expect(state.problem == nil)
+        state.stopNaming()
+
+        state.ask(for: .rename("notes.txt"))
+        #expect(state.name == "notes.txt")
+        state.commit(files: files, folder: "/srv")
+        #expect(state.naming == nil && !files.asks)
+    }
+
+    @Test func filesHaveTheIconOfTheirKind() {
+        let icons: [(String, Lucide)] = [
+            ("a.png", .fileImage), ("a.mp3", .fileMusic), ("a.mp4", .filePlay), ("notes.txt", .fileText),
+            ("package.json", .fileText), ("a.pdf", .fileText), ("a.tar.gz", .fileArchive),
+            ("disk.img", .file), ("Makefile", .file), ("compose.yml", .fileText), ("README.md", .fileText),
+        ]
+        for (name, icon) in icons {
+            #expect(Lucide.file(named: name) == icon, "\(name)")
+        }
+    }
+
     /// What comes down goes where it is on the server, in the host's
     /// folder: two of a name in different folders do not meet.
     @Test func downloadsGoWhereTheyAreOnTheServer() throws {
