@@ -4,7 +4,7 @@
 
 Write each version in English and Chinese in the same commit. Use `## [version]` for a build under review. After it reaches the App Store, add ` - YYYY-MM-DD` to both headings. See [the release guide](docs/RELEASE.md).
 
-## [1.1.0]
+## [1.1.0] - 2026-12-26
 
 ### Added
 
