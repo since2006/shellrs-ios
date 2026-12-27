@@ -8,24 +8,17 @@ struct MonitorPane: View {
     let session: TerminalSession
 
     var body: some View {
-        ToolPage(
-            title: SideTool.monitor.title, subtitle: about, notice: .constant(nil)
-        ) {
+        ToolPage(title: SideTool.monitor.title, subtitle: about) {
         } content: {
             ToolContent(
-                read: monitor.snapshot, unread: monitor.unread, icon: SideTool.monitor.symbol, words: Self.words
+                read: monitor.snapshot, unread: monitor.unread, words: Self.words, again: nil
             ) { snapshot in
-                ScrollView {
-                    VStack(spacing: Space.x12) {
-                        CardColumn {
-                            Rings(monitor: monitor, snapshot: snapshot, gap: nil)
-                                .padding(.vertical, Space.x16)
-                        }
-                        ReadingCards(monitor: monitor, snapshot: snapshot, columns: false)
+                ToolCards(spacing: Space.x12) {
+                    CardColumn {
+                        Rings(monitor: monitor, snapshot: snapshot, gap: nil)
+                            .padding(.vertical, Space.x16)
                     }
-                    .padding(.horizontal, Space.x16)
-                    .padding(.top, Space.x4)
-                    .padding(.bottom, Space.x24)
+                    ReadingCards(monitor: monitor, snapshot: snapshot, columns: false)
                 }
             }
         }
@@ -41,12 +34,10 @@ struct MonitorPane: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    static func words(_ problem: ToolProblem) -> String {
-        switch problem {
-        case .notConnected: String(localized: "终端没有连接。连接后这里显示主机的 CPU、内存、网络和磁盘。")
-        case .missing: Describe.unsupportedSystem(nil)
-        case .unsupported(let system): Describe.unsupportedSystem(system)
-        case .failed(let why): why
-        }
+    private static let words = ToolWords(
+        away: String(localized: "连接后这里显示主机的 CPU、内存、网络和磁盘。"),
+        missing: .init(title: Describe.unsupportedSystem(nil))
+    ) {
+        .init(title: Describe.unsupportedSystem($0))
     }
 }

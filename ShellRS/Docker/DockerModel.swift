@@ -108,7 +108,7 @@ final class DockerModel {
                     volumes: volumes, images: images, networks: networks)
                 unread = nil
             case .success(.unreachable(let why)):
-                unread = .failed(String(localized: "无法读取 Docker：\(Describe.docker(why))"))
+                unread = .failed(Describe.docker(why))
             case .success(.missing):
                 unread = .missing
             case .success(.unsupported):
@@ -119,8 +119,16 @@ final class DockerModel {
         }
     }
 
-    /// 「Docker 26.0.0 · Compose 2.25.0」.
+    /// 「5 个运行中，共 6 个」.
     var summary: String? {
+        read.map { read in
+            let running = read.containers.count(where: \.up)
+            return String(localized: "\(running) 个运行中，共 \(read.containers.count) 个")
+        }
+    }
+
+    /// 「Docker 26.0.0 · Compose 2.25.0」.
+    var engine: String? {
         read.map { read in
             [read.version.map { "Docker \($0)" }, read.compose.map { "Compose \($0)" }]
                 .compactMap(\.self).joined(separator: " · ")

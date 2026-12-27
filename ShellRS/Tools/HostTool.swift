@@ -12,7 +12,7 @@ enum ToolProblem: Equatable {
     case missing
     /// A host it cannot read: `uname -s` when it has one.
     case unsupported(String?)
-    /// Why it could not be read, in words.
+    /// Why it could not be read, in words: 「读取失败」 is said by what shows it.
     case failed(String)
 
     /// Why a command gave nothing.
@@ -20,7 +20,7 @@ enum ToolProblem: Equatable {
         if case SshError.NotConnected = error {
             self = .notConnected
         } else {
-            self = .failed(String(localized: "读取失败：\(Describe.ssh(error))"))
+            self = .failed(Describe.ssh(error))
         }
     }
 }
@@ -42,7 +42,7 @@ func askHost<T>(
         output = try await exec(command)
     } catch {
         switch ToolProblem(error) {
-        case .failed(let words): return .failure(Unread(words: words))
+        case .failed(let why): return .failure(Unread(words: String(localized: "读取失败：\(why)")))
         default: return .failure(Unread(words: String(localized: "终端没有连接")))
         }
     }

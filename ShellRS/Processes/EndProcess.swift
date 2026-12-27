@@ -26,8 +26,8 @@ func endProcess(
             : String(localized: "已向 \(name)（PID \(pid)）发送结束信号"))
 }
 
-/// 结束进程 and 强制结束, along the bottom of a process's details; each asks
-/// first, saying whose it is and what that way of ending it does.
+/// 结束进程 and 强制结束, over a process's details; each asks first, saying
+/// whose it is and what that way of ending it does.
 struct EndProcessButtons: View {
     let pid: UInt32
     let name: String
@@ -36,16 +36,11 @@ struct EndProcessButtons: View {
     let end: (_ force: Bool) -> Void
 
     var body: some View {
-        Button {
-            ask(force: false)
-        } label: {
-            Label("结束进程", systemImage: "stop.circle")
-        }
-        Button(role: .destructive) {
-            ask(force: true)
-        } label: {
-            Label("强制结束", systemImage: "xmark.octagon")
-        }
+        ActionGrid(
+            actions: [
+                .init(title: String(localized: "结束进程"), icon: .circleStop) { ask(force: false) },
+                .init(title: String(localized: "强制结束"), icon: .circleX) { ask(force: true) },
+            ])
     }
 
     private func ask(force: Bool) {
@@ -59,7 +54,7 @@ struct EndProcessButtons: View {
                     localized:
                         "PID \(pid)，用户 \(user)。进程会立即被终止（SIGKILL），来不及保存数据；只在「结束进程」不起作用时使用。")
                 : String(localized: "PID \(pid)，用户 \(user)。进程会收到结束信号（SIGTERM），可以先做完收尾再退出。"),
-            button: force ? String(localized: "强制结束") : String(localized: "结束进程")
+            button: force ? String(localized: "强制结束") : String(localized: "结束进程"), danger: force
         ) { end(force) }
     }
 }

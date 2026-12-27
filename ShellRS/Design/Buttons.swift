@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// What a button is for: at most one `primary` on a page; `danger` only in
 /// a question asked first.
@@ -41,17 +42,20 @@ struct ActionButton: View {
     var kind = ButtonKind.primary
     var icon: Lucide?
     var wide = false
+    /// It is doing it: it turns, as wide as it was, and takes no other tap.
+    var busy = false
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
 
     init(
         _ text: String, kind: ButtonKind = .primary, icon: Lucide? = nil, wide: Bool = false,
-        action: @escaping () -> Void
+        busy: Bool = false, action: @escaping () -> Void
     ) {
         self.text = text
         self.kind = kind
         self.icon = icon
         self.wide = wide
+        self.busy = busy
         self.action = action
     }
 
@@ -66,6 +70,12 @@ struct ActionButton: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
             }
+            .opacity(busy ? 0 : 1)
+            .overlay {
+                if busy {
+                    ProgressView().tint(kind.words)
+                }
+            }
             .padding(.horizontal, kind == .plain ? Space.x8 : Space.x20)
             .padding(.vertical, Space.x8)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: Dimens.touch)
@@ -77,7 +87,8 @@ struct ActionButton: View {
             }
         }
         .buttonStyle(PressStyle(resting: kind.fill, pressed: kind.pressed))
-        .opacity(enabled ? 1 : Opacity.disabled)
+        .allowsHitTesting(!busy)
+        .opacity(enabled || busy ? 1 : Opacity.disabled)
     }
 }
 
@@ -121,6 +132,35 @@ struct IconAction: View {
     }
 }
 
+/// Copies `text`: nothing on the page shows that it did, so its icon says so
+/// for a moment.
+struct CopyAction: View {
+    let label: String
+    let text: () -> String
+    @State private var copied = 0
+    @State private var shown = false
+
+    init(_ label: String, _ text: @escaping @autoclosure () -> String) {
+        self.label = label
+        self.text = text
+    }
+
+    var body: some View {
+        IconAction(shown ? .check : .copy, label, on: shown, size: Dimens.icon) {
+            UIPasteboard.general.string = text()
+            copied += 1
+            UIAccessibility.post(
+                notification: .announcement, argument: String(localized: "已复制"))
+        }
+        .task(id: copied) {
+            guard copied > 0 else { return }
+            shown = true
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled { shown = false }
+        }
+    }
+}
+
 /// An icon that opens a menu beside itself.
 struct IconMenu: View {
     let icon: Lucide
@@ -135,6 +175,38 @@ struct IconMenu: View {
         IconAction(icon, label, size: size) {
             floating.show(items, at: .under(frame), scheme: scheme)
         }
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+        } action: {
+            frame = $0
+        }
+    }
+}
+
+/// A button, `content` on nothing, with a menu of `items` where it starts,
+/// under it or over it. `label` is what it chooses, `value` what is chosen.
+struct MenuButton<Content: View>: View {
+    let label: String
+    let value: String
+    var width: CGFloat = 240
+    let items: () -> [MenuItem]
+    @ViewBuilder let content: Content
+    @Environment(Floating.self) private var floating
+    @Environment(\.colorScheme) private var scheme
+    @State private var frame = CGRect.zero
+
+    var body: some View {
+        Button {
+            floating.show(items(), at: .below(frame), from: label, width: width, scheme: scheme)
+        } label: {
+            content
+        }
+        .buttonStyle(
+            PressStyle(
+                resting: floating.shown?.source == AnyHashable(label) ? Palette.selected : .clear)
+        )
+        .accessibilityLabel(label)
+        .accessibilityValue(value)
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: {

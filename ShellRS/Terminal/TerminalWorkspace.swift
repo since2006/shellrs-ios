@@ -45,7 +45,7 @@ struct SideToolPane: View {
             HistoryPane(
                 history: session.openHistory(store: model.hosts.store), session: session, typed: typed)
         case .files: FilesPane(session: session)
-        case .assistant: AssistantPane(session: session)
+        case .assistant: AssistantPane(session: session, typed: typed)
         case .tmux: TmuxPane(tmux: session.openTmux(), session: session, typed: typed)
         case .docker: DockerPane(docker: session.openDocker(), session: session)
         case .services: ServicesPane(services: session.openServices(), session: session)

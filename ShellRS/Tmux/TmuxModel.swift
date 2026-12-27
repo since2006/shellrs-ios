@@ -82,7 +82,7 @@ final class TmuxModel {
                 read = nil
                 unread = .failed(String(localized: "终端当前是 \(user.name)，登录用户无权查看它的 tmux 会话。"))
             case .success(.failed(let refusal)):
-                unread = .failed(String(localized: "无法列出 tmux 会话：\(Describe.tmux(refusal))"))
+                unread = .failed(Describe.tmux(refusal))
             case .success(.unsupported):
                 unread = .unsupported(nil)
             case .failure(let error):

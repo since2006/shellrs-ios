@@ -19,7 +19,7 @@ struct FilesPrompts: ViewModifier {
                     if let files, files.asked == nil {
                         let state = files.folderState(for: files.path.last ?? "/")
                         if let naming = state.naming {
-                            NameDialog(naming: naming, state: state) {
+                            NameDialog(naming, state: state) {
                                 state.commit(files: files, folder: files.path.last ?? "/")
                             }
                             .transition(.opacity)
@@ -66,43 +66,21 @@ private struct Pickers: ViewModifier {
     }
 }
 
-/// A new folder's name, or a new name for one already there, typed: the name
-/// there is chosen to type over. One that will not do says why, and stays to
-/// be changed.
-private struct NameDialog: View {
-    let naming: FolderState.Naming
-    @Bindable var state: FolderState
-    let commit: () -> Void
-    @FocusState private var focused: Int?
-
-    var body: some View {
-        QuestionDialog(
-            question: Question(
-                title: title, answers: [Question.Answer(confirm, .primary, action: commit)],
-                cancel: state.stopNaming)
-        ) {
-            FormField(
-                label: String(localized: "名称"), text: $state.name, kind: .plain,
-                error: state.problem, done: commit, place: .init(focus: $focused, index: 0))
-        }
-        .task {
-            // Once it is there, and what had the keyboard has let it go.
-            focused = 0
-            try? await Task.sleep(for: .milliseconds(100))
-            UIApplication.shared.sendAction(
-                #selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
-        }
-    }
-
-    private var title: String {
-        switch naming {
-        case .newFolder: String(localized: "新建文件夹")
-        case .rename(let original): String(localized: "重命名「\(original)」")
-        }
-    }
-
-    private var confirm: String {
-        naming == .newFolder ? String(localized: "创建") : String(localized: "重命名")
+extension NameDialog {
+    /// A new folder's name, or a new one for what is there.
+    fileprivate init(
+        _ naming: FolderState.Naming, state: FolderState, commit: @escaping () -> Void
+    ) {
+        @Bindable var state = state
+        let title =
+            switch naming {
+            case .newFolder: String(localized: "新建文件夹")
+            case .rename(let original): String(localized: "重命名「\(original)」")
+            }
+        self.init(
+            title: title,
+            confirm: naming == .newFolder ? String(localized: "创建") : String(localized: "重命名"),
+            name: $state.name, error: state.problem, commit: commit, cancel: state.stopNaming)
     }
 }
 

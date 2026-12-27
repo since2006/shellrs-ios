@@ -8,28 +8,16 @@ struct FilesView: View {
 
     var body: some View {
         @Bindable var files = files
-        NavigationStack(path: $files.steps) {
-            page { FolderView(folder: "/", files: files) }
-                .swipesBack()
-                .navigationDestination(for: FilesModel.Step.self) { step in
-                    page {
-                        switch step {
-                        case .folder(let folder): FolderView(folder: folder, files: files)
-                        case .page(.transfers): TransfersView(files: files)
-                        case .page(.details(let file)): FileDetailsView(files: files, file: file)
-                        case .page(.downloads(let folder)): DownloadsView(folder: folder, files: files)
-                        }
-                    }
-                }
+        ToolStack(steps: $files.steps) {
+            FolderView(folder: "/", files: files)
+        } page: { step in
+            switch step {
+            case .folder(let folder): FolderView(folder: folder, files: files)
+            case .page(.transfers): TransfersView(files: files)
+            case .page(.details(let file)): FileDetailsView(files: files, file: file)
+            case .page(.downloads(let folder)): DownloadsView(folder: folder, files: files)
+            }
         }
         .onAppear { files.open() }
-    }
-
-    /// Each on the tools' ground, over the one it slides across.
-    private func page(@ViewBuilder _ content: () -> some View) -> some View {
-        content()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Palette.chrome)
-            .toolbar(.hidden, for: .navigationBar)
     }
 }

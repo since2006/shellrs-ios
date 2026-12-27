@@ -191,7 +191,7 @@ struct ServicesModelTests {
 
     @Test func theAdministratorsOwnComeFirstUnderEachTabAndSearch() async throws {
         let model = try await read()
-        #expect(model.summary == "systemd 249 · \(String(localized: "降级运行"))")
+        #expect(model.summary == "\(String(localized: "降级运行")) · \(String(localized: "\(1) 个失败"))")
         #expect(model.degraded)
         #expect(names(model) == [["own", "web.service"], ["rest", "cron.service", "ssh.service"]])
         #expect(ServiceFilter.allCases.map(model.count) == [3, 1, 1, 1])
@@ -462,7 +462,9 @@ struct DockerModelTests {
         let model = world.model!
         try await world.read()
         #expect(model.unread == nil)
-        #expect(model.summary == "Docker 26.0.0 · Compose 2.25.0")
+        let running = try #require(model.read?.containers.count(where: \.up))
+        #expect(model.summary == String(localized: "\(running) 个运行中，共 \(3) 个"))
+        #expect(model.engine == "Docker 26.0.0 · Compose 2.25.0")
         #expect(DockerTab.allCases.map(model.count) == [3, 2, 1, 1])
         let shop = try #require(model.read?.projects.first)
         // Several containers would push the rest of the list down.
@@ -579,7 +581,7 @@ struct DockerModelTests {
             ("", .unsupported(nil)),
             (
                 "@@version\nsudo: a password is required\n",
-                .failed(String(localized: "无法读取 Docker：\(refused)"))
+                .failed(refused)
             ),
         ] {
             world.host.answer = { _ in printed }

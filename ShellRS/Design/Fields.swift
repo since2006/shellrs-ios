@@ -148,7 +148,7 @@ struct Notice: View {
         case warn
         case bad
 
-        fileprivate var icon: Lucide {
+        var icon: Lucide {
             switch self {
             case .good: .circleCheck
             case .warn: .triangleAlert
@@ -156,7 +156,7 @@ struct Notice: View {
             }
         }
 
-        fileprivate var color: Color {
+        var color: Color {
             switch self {
             case .good: Palette.ok
             case .warn: Palette.warn

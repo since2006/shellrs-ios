@@ -18,6 +18,14 @@ struct TerminalBar: View {
                 on: model.sideTool != nil, action: model.toggleSideTools
             )
             .disabled(model.sideToolsShown.isEmpty && model.sideTool == nil)
+            .overlay(alignment: .topTrailing) {
+                if waiting > 0 {
+                    CountBadge(count: waiting)
+                        .offset(y: 2)
+                        .allowsHitTesting(false)
+                }
+            }
+            .accessibilityValue(waiting > 0 ? Text("AI 助手有 \(waiting) 个操作等你确认") : Text(verbatim: ""))
             IconMenu(icon: .ellipsis, label: String(localized: "更多"), items: items)
         }
         .padding(.horizontal, Space.x6)
@@ -26,6 +34,13 @@ struct TerminalBar: View {
         .overlay(alignment: .bottom) {
             Palette.line.frame(height: 1).ignoresSafeArea(edges: .horizontal)
         }
+    }
+
+    /// What AI 助手 asks the user about while no tool shows: it waits there
+    /// unseen.
+    private var waiting: Int {
+        model.sideTool == nil
+            ? session.assistant?.calls.values.count { $0.phase == .asking } ?? 0 : 0
     }
 
     /// Paste and disconnect, which closes the terminal too; for one that ended

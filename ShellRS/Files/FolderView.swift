@@ -25,9 +25,9 @@ struct FolderView: View {
                     }
                     Color.clear.frame(height: Space.x16)
                 }
-                .fileRows()
+                .toolRows()
             }
-            .fileList()
+            .toolList()
             .onLeavingTop { scrolled = $0 }
             .refreshable { await load() }
             .overlay { overlay }
@@ -188,7 +188,7 @@ struct FolderView: View {
         } else {
             let root = folder == "/"
             ToolBar(
-                title: root ? "/" : RemotePath.name(folder), subtitle: root ? nil : folder,
+                title: root ? "/" : RemotePath.name(folder), subtitle: root ? nil : folder, mono: true,
                 lead: root ? nil : IconAction(.arrowLeft, String(localized: "上一级")) { files.back() },
                 menu: .init(label: String(localized: "位置"), items: places)
             ) {

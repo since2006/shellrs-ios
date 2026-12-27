@@ -1,6 +1,5 @@
 import ShellRSCore
 import SwiftUI
-import UIKit
 
 /// 进程管理 beside a terminal or over it, as the desktop's right sidebar has
 /// it: the host's processes by memory or CPU; a tap opens one's details, to
@@ -9,39 +8,42 @@ struct ProcessesPane: View {
     @Bindable var processes: ProcessesModel
     let session: TerminalSession
     @State private var searching = false
-    @State private var opened: Opened?
-
-    private struct Opened: Identifiable {
-        let details: ProcessDetails
-        var id: UInt32 { details.process.pid }
-    }
+    /// The process opened, as it was then.
+    @State private var steps: [ProcessDetails] = []
+    @State private var asked: Asked?
 
     var body: some View {
-        ToolPage(
-            title: SideTool.processes.title, subtitle: summary,
-            notice: opened == nil ? $processes.notice : .constant(nil)
-        ) {
+        ToolStack(steps: $steps) {
+            lists
+        } page: {
+            ProcessPage(processes: processes, first: $0, steps: $steps, asked: $asked)
+        }
+        .whileConnected(session, away: processes.notConnected, watch: processes.watch)
+        .toast($processes.notice)
+        .raises(.tool($asked, $processes.problem))
+    }
+
+    private var lists: some View {
+        ToolPage(title: SideTool.processes.title, subtitle: summary) {
             if processes.read != nil {
                 SearchButton(searching: $searching, query: $processes.query)
             }
             RefreshButton(reading: processes.reading, action: processes.refresh)
         } content: {
             ToolContent(
-                read: processes.read, unread: processes.unread, icon: SideTool.processes.symbol, words: Self.words
+                read: processes.read, unread: processes.unread, words: Self.words,
+                again: processes.refresh
             ) { read in
-                if searching {
-                    ToolSearchField(prompt: String(localized: "搜索进程名称、PID 或用户"), query: $processes.query)
+                VStack(spacing: 0) {
+                    if searching {
+                        ToolSearch(
+                            placeholder: String(localized: "搜索进程名称、PID 或用户"),
+                            query: $processes.query)
+                    }
+                    list(read)
                 }
-                if read.truncated {
-                    ToolRemark(
-                        text: String(localized: "进程太多，只列出了前 \(Int(statusProcessLimit())) 个。"), color: .orange)
-                }
-                list
             }
         }
-        .whileConnected(session, away: processes.notConnected, watch: processes.watch)
-        .sheet(item: $opened) { ProcessDetailsView(processes: processes, first: $0.details) }
-        .problemAlert(opened == nil ? $processes.problem : .constant(nil))
     }
 
     private var summary: String? {
@@ -50,82 +52,95 @@ struct ProcessesPane: View {
         }
     }
 
-    private var list: some View {
+    @ViewBuilder
+    private func list(_ read: ProcessesModel.Read) -> some View {
         let shown = processes.shown
-        return VStack(spacing: 0) {
-            ProcessHeadings(order: $processes.order)
-            List {
-                Group {
-                    if shown.isEmpty {
-                        ToolNote(
-                            text: processes.query.isEmpty
-                                ? String(localized: "没有进程") : String(localized: "没有符合条件的进程"))
+        if shown.isEmpty {
+            if processes.query.allSatisfy(\.isWhitespace) {
+                EmptyPage(title: String(localized: "没有进程")) {}
+            } else {
+                NothingFound(query: $processes.query)
+            }
+        } else {
+            VStack(spacing: 0) {
+                ProcessHeadings(order: $processes.order)
+                ToolList {
+                    if read.truncated {
+                        Notice(
+                            String(localized: "进程太多，只列出了前 \(Int(statusProcessLimit())) 个。"), .warn
+                        )
+                        .padding(.horizontal, Space.x12)
+                        .padding(.vertical, Space.x8)
                     }
                     ForEach(shown, id: \.pid) { process in
                         Button {
-                            opened = processes.details(process.pid).map(Opened.init)
+                            if let details = processes.details(process.pid) {
+                                steps.append(details)
+                            }
                         } label: {
                             ProcessRow(
                                 name: process.name,
-                                details: ["PID \(process.pid)", process.user ?? "—", Describe.processState(process.state)]
-                                    .joined(separator: " · "),
+                                details: [
+                                    "PID \(process.pid)", process.user ?? "—",
+                                    Describe.processState(process.state),
+                                ].joined(separator: " · "),
                                 cpu: process.cpu, memory: process.memory, order: processes.order
                             )
                         }
                         .buttonStyle(PressStyle())
-                        .listRowInsets(EdgeInsets())
                     }
+                    // It is as wide as the headings over it.
+                    .listRowInsets(EdgeInsets())
                 }
-                .listRowSeparator(.hidden)
-                .listRowBackground(Palette.chrome)
+                .id(processes.order)
             }
-            .listStyle(.plain)
-            .id(processes.order)
         }
     }
 
-    static func words(_ problem: ToolProblem) -> String {
-        switch problem {
-        case .notConnected: String(localized: "终端没有连接。连接后这里显示主机的进程。")
-        case .unsupported(let system?): String(localized: "暂不支持管理 \(system) 的进程，目前只支持 Linux 主机。")
-        case .missing, .unsupported(nil): String(localized: "暂不支持管理这台主机的进程，目前只支持 Linux 主机。")
-        case .failed(let why): why
-        }
+    private static let words = ToolWords(
+        away: String(localized: "连接后这里显示主机的进程。"),
+        missing: unsupported(nil), unsupported: unsupported)
+
+    private static func unsupported(_ system: String?) -> ToolWords.Said {
+        .init(
+            title: system.map { String(localized: "暂不支持管理 \($0) 的进程") }
+                ?? String(localized: "暂不支持管理这台主机的进程"),
+            text: String(localized: "目前只支持 Linux 主机。"))
     }
 }
 
 /// A process in full, its command line, and ending it.
-private struct ProcessDetailsView: View {
-    @Bindable var processes: ProcessesModel
+private struct ProcessPage: View {
+    let processes: ProcessesModel
     /// As it was when opened.
     let first: ProcessDetails
-    @Environment(\.dismiss) private var dismiss
+    @Binding var steps: [ProcessDetails]
+    @Binding var asked: Asked?
     @State private var latest: ProcessDetails?
     @State private var command: Result<String, Unread>?
-    @State private var asked: Asked?
 
     var body: some View {
         let details = latest ?? first
         let process = details.process
-        DetailsSheet(
+        let line = try? command?.get()
+        ToolPage(
             title: process.name, subtitle: "PID \(process.pid) · \(process.user ?? "—")",
-            notice: $processes.notice, problem: $processes.problem
+            mono: true, lead: .back($steps)
         ) {
-        } commands: {
-            EndProcessButtons(pid: process.pid, name: process.name, user: process.user, asked: $asked) { force in
-                processes.end(process, force: force) { dismiss() }
-            }
+            CopyAction(String(localized: "复制命令"), line ?? "")
+                .disabled(line == nil)
         } content: {
-            List {
-                Section {
-                    CommandLine(command: command, notice: $processes.notice)
-                } header: {
-                    Text("完整命令")
+            ToolCards {
+                EndProcessButtons(
+                    pid: process.pid, name: process.name, user: process.user, asked: $asked
+                ) { force in
+                    processes.end(process, force: force) { steps.removeAll() }
                 }
-                Section {
-                    fields(details)
-                } header: {
-                    Text("进程信息")
+                CardSection(String(localized: "完整命令")) {
+                    ReadDetails(read: command) { PrintedCard(text: $0) }
+                }
+                CardSection(String(localized: "进程信息")) {
+                    FactCard(Self.facts(details))
                 }
             }
         }
@@ -136,59 +151,43 @@ private struct ProcessDetailsView: View {
                 latest = now
             }
         }
-        .asks($asked)
     }
 
-    @ViewBuilder
-    private func fields(_ details: ProcessDetails) -> some View {
+    private static func facts(_ details: ProcessDetails) -> [FactCard.Fact] {
         let process = details.process
-        let none = String(localized: "无")
-        DetailField(
-            String(localized: "父进程"),
-            details.parent.map { parent in
-                details.parentName.map { "\($0) (\(parent))" } ?? "PID \(parent)"
-            } ?? none)
-        DetailField(
-            String(localized: "process.field.state", defaultValue: "状态"),
-            "\(Describe.processState(process.state)) (\(details.letters))")
-        DetailField(
-            String(localized: "启动时间"),
-            Date(timeIntervalSince1970: TimeInterval(details.started)).formatted(date: .abbreviated, time: .standard))
-        DetailField(String(localized: "process.field.running", defaultValue: "运行时长"), StatusFormat.span(details.runningSeconds))
-        DetailField(String(localized: "CPU 使用率"), process.cpu.map(StatusFormat.percent) ?? "—")
-        DetailField(String(localized: "累计 CPU 时间"), StatusFormat.span(details.cpuSeconds))
-        DetailField(
-            String(localized: "常驻内存"),
-            "\(StatusFormat.bytes(process.memory)) (\(StatusFormat.percent(process.memoryPercent)))")
-        DetailField(String(localized: "虚拟内存"), StatusFormat.bytes(details.virtualMemory))
-        DetailField(String(localized: "线程"), String(details.threads))
-        DetailField(String(localized: "process.field.terminal", defaultValue: "终端"), details.terminal ?? none)
-        DetailField(String(localized: "优先级"), String(details.priority))
-        DetailField("Nice", String(details.nice))
-        DetailField(String(localized: "直接子进程"), String(details.children))
-        DetailField(String(localized: "全部后代进程"), String(details.descendants))
-    }
-}
-
-/// A process's whole command line, with a button to copy it; or why there
-/// is none.
-private struct CommandLine: View {
-    let command: Result<String, Unread>?
-    @Binding var notice: String?
-
-    var body: some View {
-        switch command {
-        case nil:
-            ProgressView()
-        case .success(let line):
-            Printed(text: line)
-            Button("复制命令", systemImage: "doc.on.doc") {
-                UIPasteboard.general.string = line
-                notice = String(localized: "已复制")
-            }
-        case .failure(let why):
-            Text(verbatim: why.words)
-                .foregroundStyle(.secondary)
-        }
+        return [
+            .init(
+                String(localized: "父进程"),
+                details.parent.map { parent in
+                    details.parentName.map { "\($0) (\(parent))" } ?? "PID \(parent)"
+                }, mono: true),
+            .init(
+                String(localized: "process.field.state", defaultValue: "状态"),
+                "\(Describe.processState(process.state)) (\(details.letters))"),
+            .init(
+                String(localized: "启动时间"),
+                Date(timeIntervalSince1970: TimeInterval(details.started))
+                    .formatted(date: .abbreviated, time: .standard)),
+            .init(
+                String(localized: "process.field.running", defaultValue: "运行时长"),
+                StatusFormat.span(details.runningSeconds)),
+            .init(
+                String(localized: "CPU 使用率"), process.cpu.map(StatusFormat.percent), mono: true),
+            .init(String(localized: "累计 CPU 时间"), StatusFormat.span(details.cpuSeconds)),
+            .init(
+                String(localized: "常驻内存"),
+                "\(StatusFormat.bytes(process.memory)) (\(StatusFormat.percent(process.memoryPercent)))",
+                mono: true),
+            .init(
+                String(localized: "虚拟内存"), StatusFormat.bytes(details.virtualMemory), mono: true),
+            .init(String(localized: "线程"), String(details.threads), mono: true),
+            .init(
+                String(localized: "process.field.terminal", defaultValue: "终端"), details.terminal,
+                mono: true),
+            .init(String(localized: "优先级"), String(details.priority), mono: true),
+            .init("Nice", String(details.nice), mono: true),
+            .init(String(localized: "直接子进程"), String(details.children), mono: true),
+            .init(String(localized: "全部后代进程"), String(details.descendants), mono: true),
+        ]
     }
 }

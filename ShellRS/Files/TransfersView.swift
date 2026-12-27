@@ -6,7 +6,6 @@ struct TransfersView: View {
     let files: FilesModel
     /// The batches how each of whose items ended shows.
     @State private var opened: Set<Int> = []
-    @State private var scrolled = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -19,28 +18,21 @@ struct TransfersView: View {
             if files.queue.entries.isEmpty {
                 EmptyPage(icon: .arrowUpDown, title: String(localized: "没有传输")) {}
             } else {
-                ScrollEdge(shown: scrolled)
-                List {
-                    SwiftUI.Group {
-                        ForEach(files.queue.entries) { entry in
-                            let open = opened.contains(entry.id)
-                            TransferRow(
-                                entry: entry, files: files, opened: entry.items.isEmpty ? nil : open
-                            ) {
-                                opened.formSymmetricDifference([entry.id])
-                            }
-                            if open {
-                                ForEach(Array(entry.items.enumerated()), id: \.offset) { _, item in
-                                    TransferItem(detail: item)
-                                }
+                ToolList {
+                    ForEach(files.queue.entries) { entry in
+                        let open = opened.contains(entry.id)
+                        TransferRow(
+                            entry: entry, files: files, opened: entry.items.isEmpty ? nil : open
+                        ) {
+                            opened.formSymmetricDifference([entry.id])
+                        }
+                        if open {
+                            ForEach(Array(entry.items.enumerated()), id: \.offset) { _, item in
+                                TransferItem(detail: item)
                             }
                         }
-                        Color.clear.frame(height: Space.x16)
                     }
-                    .fileRows()
                 }
-                .fileList()
-                .onLeavingTop { scrolled = $0 }
             }
         }
     }

@@ -55,23 +55,6 @@ enum SideTool: String, CaseIterable, Hashable {
         }
     }
 
-    /// The system's symbol for it, in the tools that are not redrawn yet.
-    var symbol: String {
-        switch self {
-        case .snippets: "chevron.left.forwardslash.chevron.right"
-        case .history: "clock.arrow.circlepath"
-        case .files: "folder"
-        case .assistant: "sparkles"
-        case .tmux: "rectangle.split.2x2"
-        case .docker: "shippingbox"
-        case .services: "server.rack"
-        case .processes: "list.bullet.rectangle"
-        case .connections: "network"
-        case .monitor: "waveform.path.ecg"
-        case .gpu: "cpu"
-        }
-    }
-
     /// The desktop's name for it.
     var title: String {
         switch self {

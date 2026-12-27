@@ -50,6 +50,74 @@ extension View {
     }
 }
 
+/// What is asked over the whole window, by something in it.
+struct Raised: PreferenceKey {
+    static var defaultValue: AnyView? { nil }
+
+    static func reduce(value: inout AnyView?, nextValue: () -> AnyView?) {
+        value = value ?? nextValue()
+    }
+}
+
+extension View {
+    /// Asks `question` over the window this is in, which has `floats()`, while
+    /// there is one: as light or as dark as this is.
+    func raises(_ question: Question?) -> some View {
+        raises(question.map { QuestionDialog(question: $0) {} })
+    }
+
+    func raises(_ dialog: (some View)?) -> some View {
+        modifier(Raises(dialog: dialog))
+    }
+}
+
+private struct Raises<Dialog: View>: ViewModifier {
+    let dialog: Dialog?
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content.transformPreference(Raised.self) { raised in
+            if raised == nil, let dialog {
+                raised = AnyView(dialog.environment(\.colorScheme, scheme))
+            }
+        }
+    }
+}
+
+/// A question answered with a name, typed: the one there is chosen, to type
+/// over. One that will not do says why, and stays to be changed.
+struct NameDialog: View {
+    let title: String
+    let confirm: String
+    @Binding var name: String
+    var placeholder = ""
+    var error: String?
+    var note: String?
+    let commit: () -> Void
+    let cancel: () -> Void
+    @FocusState private var focused: Int?
+
+    var body: some View {
+        QuestionDialog(
+            question: Question(
+                title: title, answers: [Question.Answer(confirm, .primary, action: commit)],
+                cancel: cancel)
+        ) {
+            FormField(
+                label: String(localized: "名称"), text: $name, kind: .plain,
+                placeholder: placeholder, error: error, note: note, done: commit,
+                place: .init(focus: $focused, index: 0))
+        }
+        .task {
+            // Once it is there, and what had the keyboard has let it go.
+            focused = 0
+            try? await Task.sleep(for: .milliseconds(100))
+            UIApplication.shared.sendAction(
+                #selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+        }
+    }
+}
+
 /// A question's card in the middle of what it is over, which cannot be
 /// reached meanwhile; `extra` between its words and its answers.
 struct QuestionDialog<Extra: View>: View {

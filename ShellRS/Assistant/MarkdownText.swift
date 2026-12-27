@@ -4,97 +4,154 @@ import UIKit
 /// A model's answer in Markdown, as the desktop shows answers: paragraphs,
 /// headings, lists, quotes and code blocks, the inline marks within them.
 /// No image is loaded; a link goes through the environment's `openURL`,
-/// which the panel has ask first; code can be copied.
+/// which the panel has ask first; code can be copied, or put on the
+/// terminal's line with `insert`. While more of it is `streaming` in, a
+/// cursor blinks at its end.
 struct MarkdownText: View {
     let text: String
+    var streaming = false
+    let insert: (String) -> Void
+    @Environment(\.typeScale) private var scale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(MarkdownBlock.parse(text).enumerated()), id: \.offset) { _, block in
-                view(block)
+        let blocks = MarkdownBlock.parse(text)
+        VStack(alignment: .leading, spacing: Space.x8) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                if streaming, index == blocks.count - 1 {
+                    Blinking { view(block, end: $0) }
+                } else {
+                    view(block)
+                }
             }
         }
+        .tint(Palette.accent)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// `end` after its last word.
     @ViewBuilder
-    private func view(_ block: MarkdownBlock) -> some View {
+    private func view(_ block: MarkdownBlock, end: Text? = nil) -> some View {
         switch block {
         case .paragraph(let text):
-            Self.inline(text)
+            words(text, end)
+                .type(.prose)
                 .textSelection(.enabled)
         case .heading(let level, let text):
-            Self.inline(text)
-                .font(level <= 1 ? .title3.bold() : level == 2 ? .headline : .subheadline.bold())
+            words(text, end)
+                .type(level <= 1 ? .panelTitle : level == 2 ? .itemStrong : .button)
                 .textSelection(.enabled)
+                .padding(.top, Space.x4)
+                .accessibilityAddTraits(.isHeader)
         case .item(let marker, let text, let depth):
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.x6) {
                 Text(verbatim: marker)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                Self.inline(text)
+                    .type(.prose, Palette.textMuted)
+                words(text, end)
+                    .type(.prose)
                     .textSelection(.enabled)
             }
             .padding(.leading, CGFloat(depth) * 16)
         case .quote(let text):
-            Self.inline(text)
-                .foregroundStyle(.secondary)
+            words(text, end)
+                .type(.prose, Palette.textSoft)
                 .textSelection(.enabled)
-                .padding(.leading, 10)
+                .padding(.leading, Space.x12)
                 .overlay(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 1.5)
-                        .fill(.tertiary)
+                    Capsule()
+                        .fill(Palette.line)
                         .frame(width: 3)
                 }
         case .code(let code):
-            CodeBlock(code: code)
+            CodeBlock(code: code, insert: insert)
         case .rule:
-            Divider()
+            CardLine()
         }
+    }
+
+    private func words(_ text: String, _ end: Text?) -> Text {
+        let words = Self.inline(text, code: TypeStyle.code.font(scale: scale))
+        return end.map { words + $0 } ?? words
     }
 
     /// Bold, italics, code, links and strikethrough within a block, its
     /// line breaks kept: models break lines where they mean to.
-    static func inline(_ text: String) -> Text {
+    static func inline(_ text: String, code: Font) -> Text {
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
         guard var parsed = try? AttributedString(markdown: text, options: options) else {
             return Text(verbatim: text)
         }
-        // Only web links: anything else a model writes stays text.
         for run in parsed.runs {
+            // Only web links: anything else a model writes stays text.
             if let link = run.link, !["http", "https"].contains(link.scheme?.lowercased()) {
                 parsed[run.range].link = nil
+            }
+            if run.inlinePresentationIntent?.contains(.code) == true {
+                parsed[run.range].font = code
+                parsed[run.range].backgroundColor = Palette.selected
             }
         }
         return Text(parsed)
     }
 }
 
-/// A block of code, in the terminal's face, with 复制.
-struct CodeBlock: View {
-    let code: String
+/// A cursor at the end of what is being written, on and off as a terminal's:
+/// still where the system is told to reduce motion.
+private struct Blinking<Content: View>: View {
+    @ViewBuilder let content: (Text) -> Content
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    /// The app's `Cursor`, as text goes with it.
+    private static var mark: UIImage {
+        let size = CGSize(width: Dimens.cursor + 3, height: 15)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            UIBezierPath(
+                roundedRect: CGRect(x: 3, y: 0, width: Dimens.cursor, height: size.height),
+                cornerRadius: Dimens.cursor / 2
+            ).fill()
+        }.withRenderingMode(.alwaysTemplate)
+    }
 
     var body: some View {
-        let shown = code.trimmingTrailingWhitespace
-        ScrollView(.horizontal) {
-            Text(verbatim: shown)
-                .font(.system(.footnote, design: .monospaced))
-                .textSelection(.enabled)
-                .padding(.vertical, 10)
-                .padding(.leading, 12)
-                .padding(.trailing, 40)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(alignment: .topTrailing) {
-            Button("复制", systemImage: "doc.on.doc") {
-                UIPasteboard.general.string = shown
+        let mark = Text(Image(uiImage: Self.mark)).baselineOffset(-2)
+        if still {
+            content(mark.foregroundStyle(Palette.accent))
+        } else {
+            TimelineView(.periodic(from: .now, by: 0.5)) { time in
+                let on = Int(time.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
+                content(mark.foregroundStyle(on ? Palette.accent : .clear))
             }
-            .labelStyle(.iconOnly)
-            .font(.footnote)
-            .padding(8)
         }
+    }
+}
+
+/// A block of code, in the terminal's face, that slides: to put on the
+/// terminal's line, or to copy.
+private struct CodeBlock: View {
+    let code: String
+    let insert: (String) -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+        let shown = code.trimmingTrailingWhitespace
+        HStack(alignment: .top, spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                Text(verbatim: shown)
+                    .type(.code)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, Space.x12)
+                    .padding(.vertical, 14)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 0) {
+                IconAction(.squareTerminal, String(localized: "插入终端"), size: 18) { insert(shown) }
+                CopyAction(String(localized: "复制"), shown)
+            }
+            .padding(.vertical, Space.x2)
+        }
+        .background(Palette.bg)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Palette.line).allowsHitTesting(false) }
     }
 }
 

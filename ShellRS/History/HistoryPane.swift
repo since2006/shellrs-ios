@@ -2,47 +2,38 @@ import ShellRSCore
 import SwiftUI
 import UIKit
 
-/// 历史命令 of a terminal, as the desktop's right sidebar has
-/// it: the commands the host's shell kept, the newest first and each once.
-/// A tap types one into the terminal, a long press runs or copies it; the
-/// file read can be changed when the host has several.
+/// 历史命令 of a terminal, as the desktop's right sidebar has it: the
+/// commands the host's shell kept, the newest first and each once. A tap
+/// types one into the terminal, a hold runs or copies it; its name opens the
+/// files to read when the host has several.
 struct HistoryPane: View {
     @Bindable var history: HistoryModel
     let session: TerminalSession
     /// A tap left a command on the terminal's line, or took it into a session.
     let typed: () -> Void
     @State private var searching = false
-    @State private var notice: String?
+    /// Why the terminal would not take a command.
+    @State private var refused: String?
 
     var body: some View {
-        ToolPage(
-            title: SideTool.history.title, subtitle: file, notice: $notice
-        ) {
-            if case .read(_, let file, let found, let entries, _) = history.state {
-                if !entries.isEmpty {
-                    SearchButton(searching: $searching, query: $history.query)
-                }
-                if found.count > 1 {
-                    Menu("选择读取哪个历史文件", systemImage: "doc.text") {
-                        Picker(
-                            "选择读取哪个历史文件",
-                            selection: Binding(get: { file }, set: { if $0 != file { history.pick($0) } })
-                        ) {
-                            ForEach(found, id: \.file) { Text(verbatim: $0.file).tag($0.file) }
-                        }
-                    }
-                }
+        ToolPage(title: SideTool.history.title, subtitle: file, mono: true, menu: files) {
+            if case .read(_, _, _, let entries, _) = history.state, !entries.isEmpty {
+                SearchButton(searching: $searching, query: $history.query)
             }
             RefreshButton(reading: history.state == .reading, action: history.read)
         } content: {
             VStack(spacing: 0) {
                 if searching {
-                    ToolSearchField(prompt: String(localized: "搜索命令"), query: $history.query)
+                    ToolSearch(placeholder: String(localized: "搜索命令"), query: $history.query)
                 }
                 content
             }
         }
-        .problemAlert($history.problem)
+        .toast($refused, .warn)
+        .raises(
+            history.problem.map { words in
+                Question.problem(String(localized: "出错了"), words) { history.problem = nil }
+            })
     }
 
     private var file: String? {
@@ -50,98 +41,106 @@ struct HistoryPane: View {
         return nil
     }
 
+    /// The files there are to read, when there are several.
+    private var files: ToolTitleMenu? {
+        guard case .read(_, let file, let found, _, _) = history.state, found.count > 1 else {
+            return nil
+        }
+        return ToolTitleMenu(label: String(localized: "选择读取哪个历史文件")) {
+            found.map { each in
+                .choice(each.file, chosen: each.file == file, mono: true) {
+                    if each.file != file { history.pick(each.file) }
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
         switch history.state {
         case .reading:
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            WaitingPage(text: String(localized: "正在读取…"))
         case .notConnected:
-            nothing("bolt.horizontal", String(localized: "终端没有连接。连接后这里显示主机上的历史命令。"))
+            EmptyPage(
+                icon: .unplug, title: String(localized: "终端没有连接"),
+                text: String(localized: "连接后这里显示主机上的历史命令。")
+            ) {}
         case .missing:
-            nothing(
-                SideTool.history.symbol,
-                String(localized: "这台主机上还没有历史命令：没有找到 bash、zsh 或 fish 的历史文件。bash 和 zsh 一般在退出时才写入。"))
+            EmptyPage(
+                icon: .rotateCcwClock, title: String(localized: "没有历史命令"),
+                text: String(localized: "没有找到 bash、zsh 或 fish 的历史文件。bash 和 zsh 一般在退出时才写入。")
+            ) {}
         case .unsupported:
-            nothing(
-                SideTool.history.symbol, String(localized: "暂不支持读取这台主机的历史命令，只支持 bash、zsh 和 fish。"))
+            EmptyPage(
+                icon: .ban, title: String(localized: "暂不支持这台主机的历史命令"),
+                text: String(localized: "只支持 bash、zsh 和 fish。")
+            ) {}
         case .failed(let why):
-            nothing(SideTool.history.symbol, String(localized: "读取失败：\(why)"))
+            UnreadPage(why: why, again: history.read)
         case .read(let shell, _, _, let entries, let truncated):
             if entries.isEmpty {
-                nothing(
-                    SideTool.history.symbol,
-                    [String(localized: "没有历史命令"), Self.note(shell)].compactMap(\.self).joined(separator: "\n"))
+                EmptyPage(
+                    icon: .rotateCcwClock, title: String(localized: "没有历史命令"),
+                    text: Self.note(shell)
+                ) {}
+            } else if history.shown.isEmpty {
+                NothingFound(query: $history.query)
             } else {
                 list(shell, truncated: truncated)
             }
         }
     }
 
-    private func nothing(_ icon: String, _ words: String) -> some View {
-        ContentUnavailableView {
-            Label {
-                Text(verbatim: words).font(.callout)
-            } icon: {
-                Image(systemName: icon)
+    private func list(_ shell: HistoryShell, truncated: Bool) -> some View {
+        let now = Int64(Date().timeIntervalSince1970)
+        return ToolList {
+            // The core lists each command once.
+            ForEach(history.shown, id: \.command) { row($0, now: now) }
+            if truncated {
+                ToolNote(String(localized: "历史文件太长，只读了最后 \(Int(historyLimit() / 1024)) KB。"))
+            }
+            if let note = Self.note(shell) {
+                ToolNote(note)
             }
         }
     }
 
-    private func list(_ shell: HistoryShell, truncated: Bool) -> some View {
-        let shown = history.shown
-        let now = Int64(Date().timeIntervalSince1970)
-        return List {
-            Group {
-                if shown.isEmpty {
-                    ToolNote(text: String(localized: "没有符合条件的命令"))
+    private func row(_ entry: HistoryEntry, now: Int64) -> some View {
+        // Run once, who knows when: nothing worth a line.
+        let when =
+            entry.lastRun == nil && entry.runs == 1 ? "" : HistoryModel.summary(entry, now: now)
+        return HoldButton(source: entry.command) {
+            [
+                MenuItem(String(localized: "输入到终端"), .squareTerminal) { enter(entry, run: false) },
+                MenuItem(String(localized: "执行"), .play) { enter(entry, run: true) },
+                MenuItem(String(localized: "复制"), .copy) {
+                    UIPasteboard.general.string = entry.command
+                },
+            ]
+        } action: {
+            enter(entry, run: false)
+        } content: {
+            VStack(alignment: .leading, spacing: Space.x2) {
+                Text(verbatim: HistoryModel.oneLine(entry.command))
+                    .type(.code)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                if !when.isEmpty {
+                    Text(verbatim: when)
+                        .type(.note, Palette.textMuted)
+                        .lineLimit(1)
                 }
-                // The core lists each command once.
-                ForEach(shown, id: \.command) { entry in
-                    Button {
-                        enter(entry, run: false)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: HistoryModel.oneLine(entry.command))
-                                .font(.system(.subheadline, design: .monospaced))
-                                .lineLimit(2)
-                            Text(verbatim: HistoryModel.summary(entry, now: now))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("输入到终端", systemImage: "return") { enter(entry, run: false) }
-                        Button("执行", systemImage: "play") { enter(entry, run: true) }
-                        Button("复制", systemImage: "doc.on.doc") {
-                            UIPasteboard.general.string = entry.command
-                            notice = String(localized: "已复制")
-                        }
-                    }
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    if truncated {
-                        Text("历史文件太长，只读了最后 \(Int(historyLimit() / 1024)) KB。")
-                    }
-                    if let note = Self.note(shell) {
-                        Text(verbatim: note)
-                    }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .listRowSeparator(.hidden)
             }
-            .listRowBackground(Palette.chrome)
+            .padding(.horizontal, Space.x12)
+            .padding(.vertical, Space.x6)
+            .frame(maxWidth: .infinity, minHeight: Dimens.rowCompact, alignment: .leading)
+            .accessibilityElement(children: .combine)
         }
-        .listStyle(.plain)
     }
 
     private func enter(_ entry: HistoryEntry, run: Bool) {
-        notice = session.enterCommand(entry.command, run: run)
-        if notice == nil, !run {
+        refused = session.enterCommand(entry.command, run: run)
+        if refused == nil, !run {
             typed()
         }
     }

@@ -1,6 +1,5 @@
 import ShellRSCore
 import SwiftUI
-import UIKit
 import UniformTypeIdentifiers
 
 /// A remote file's details, and what can be done with it: looked at or
@@ -10,7 +9,6 @@ import UniformTypeIdentifiers
 struct FileDetailsView: View {
     let files: FilesModel
     let file: FileDetails
-    @State private var scrolled = false
     @Environment(\.largeText) private var large
 
     private var entry: DirectoryEntry { file.entry }
@@ -18,21 +16,12 @@ struct FileDetailsView: View {
     var body: some View {
         VStack(spacing: 0) {
             ToolBar(title: entry.name, subtitle: summary, lead: .back(files)) {
-                IconAction(.copy, String(localized: "复制路径"), size: Dimens.icon) {
-                    UIPasteboard.general.string = file.path
-                }
+                CopyAction(String(localized: "复制路径"), file.path)
             }
-            ScrollEdge(shown: scrolled)
-            ScrollView {
-                VStack(spacing: Space.x16) {
-                    actions
-                    facts
-                }
-                .padding(.horizontal, Space.x16)
-                .padding(.top, Space.x4)
-                .padding(.bottom, Space.x24)
+            ToolCards {
+                actions
+                facts
             }
-            .onLeavingTop { scrolled = $0 }
         }
     }
 

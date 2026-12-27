@@ -11,6 +11,8 @@ struct MenuItem: Identifiable {
     var enabled = true
     /// More than an icon and a word: all of its row.
     private(set) var row: AnyView?
+    /// It says what those under it are, and does nothing.
+    var says = false
     let action: () -> Void
 
     init(_ title: String, _ icon: Lucide, danger: Bool = false, action: @escaping () -> Void) {
@@ -77,7 +79,8 @@ final class Floating {
 }
 
 extension View {
-    /// Shows its menus over itself, where it covers the window.
+    /// Shows its menus over itself, where it covers the window, and what is
+    /// asked in it.
     func floats() -> some View {
         modifier(Floats())
     }
@@ -88,6 +91,14 @@ private struct Floats: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .overlayPreferenceValue(Raised.self) { dialog in
+                ZStack {
+                    if let dialog {
+                        dialog.transition(.opacity)
+                    }
+                }
+                .animation(.easeOut(duration: pressTime), value: dialog == nil)
+            }
             .environment(floating)
             .overlay {
                 ZStack {
@@ -162,7 +173,11 @@ private struct FloatingMenu: View {
                         line(item, icon)
                     }
                 } else if let each = item.row {
-                    row(item) { each }
+                    if item.says {
+                        each.padding(.horizontal, Space.x12)
+                    } else {
+                        row(item) { each }
+                    }
                 } else {
                     Palette.line
                         .frame(height: 1)

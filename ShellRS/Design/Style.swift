@@ -35,7 +35,7 @@ struct TypeStyle {
 
     /// The font at `scale` times its size: not one that grows by itself, as
     /// the lines are to grow with it.
-    fileprivate func font(scale: CGFloat) -> Font {
+    func font(scale: CGFloat) -> Font {
         guard mono else {
             return .system(size: size * scale, weight: weight)
         }

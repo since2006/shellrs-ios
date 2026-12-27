@@ -86,9 +86,15 @@ final class ServicesModel {
         }
     }
 
-    /// 「systemd 249 · 降级运行」.
+    /// 「降级运行 · 1 个失败」.
     var summary: String? {
-        read.map { [$0.version, $0.state.map(Describe.systemState)].compactMap(\.self).joined(separator: " · ") }
+        read.map { read in
+            let failed = read.services.count(where: ServiceFilter.failed.letsThrough)
+            return [
+                read.state.map(Describe.systemState),
+                failed > 0 ? String(localized: "\(failed) 个失败") : nil,
+            ].compactMap(\.self).joined(separator: " · ")
+        }
     }
 
     /// Whether some unit failed, so the machine is not quite well.

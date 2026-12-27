@@ -10,50 +10,47 @@ struct ConnectionsPane: View {
     @State private var searching = false
 
     var body: some View {
-        ToolPage(
-            title: SideTool.connections.title, subtitle: connections.summary, notice: .constant(nil)
-        ) {
+        ToolPage(title: SideTool.connections.title, subtitle: connections.summary) {
             if connections.read != nil {
                 SearchButton(searching: $searching, query: $connections.query)
             }
             RefreshButton(reading: connections.reading, action: connections.refresh)
         } content: {
             ToolContent(
-                read: connections.read, unread: connections.unread, icon: SideTool.connections.symbol,
-                words: Self.words
+                read: connections.read, unread: connections.unread, words: Self.words,
+                again: connections.refresh
             ) { read in
-                if searching {
-                    ToolSearchField(prompt: String(localized: "搜索地址、端口、状态、PID 或进程"), query: $connections.query)
+                VStack(spacing: 0) {
+                    if searching {
+                        ToolSearch(
+                            placeholder: String(localized: "搜索地址、端口、状态、PID 或进程"),
+                            query: $connections.query)
+                    }
+                    filters
+                    list(read)
                 }
-                if read.truncated {
-                    ToolRemark(
-                        text: String(localized: "连接太多，只列出了前 \(Int(connectionsLimit())) 条。"), color: .orange)
-                }
-                switch read.owners {
-                case .all: EmptyView()
-                case .own: ToolRemark(text: String(localized: "当前用户不是 root，只能看到自己的进程。"))
-                case .none: ToolRemark(text: String(localized: "这台主机没有 ss 命令，看不到占用连接的进程。"))
-                }
-                let shown = connections.shown
-                filters(shown.count)
-                list(shown)
             }
         }
         .task(id: session.state == .connected) { connections.refresh() }
     }
 
-    /// The protocol and the state to list, and how many are left once
-    /// narrowed.
-    private func filters(_ shown: Int) -> some View {
-        HStack(spacing: 8) {
-            FilterMenu(all: ProtocolFilter.allCases, chosen: $connections.protocols, none: .all) {
+    /// The protocol and the state to list.
+    private var filters: some View {
+        HStack(spacing: Space.x8) {
+            ChoiceButton(
+                values: ProtocolFilter.allCases, chosen: $connections.protocols,
+                title: String(localized: "协议")
+            ) {
                 switch $0 {
                 case .all: String(localized: "全部协议")
                 case .tcp: "TCP"
                 case .udp: "UDP"
                 }
             }
-            FilterMenu(all: StateFilter.allCases, chosen: $connections.states, none: .all) {
+            ChoiceButton(
+                values: StateFilter.allCases, chosen: $connections.states,
+                title: String(localized: "状态")
+            ) {
                 switch $0 {
                 case .all: String(localized: "全部状态")
                 case .listen: String(localized: "监听")
@@ -63,42 +60,60 @@ struct ConnectionsPane: View {
                 case .other: String(localized: "其他状态")
                 }
             }
-            if connections.filtered {
-                Text("筛选出 \(shown) 条")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Space.x16)
+        .padding(.bottom, Space.x8)
     }
 
-    private func list(_ shown: [HostSocket]) -> some View {
-        List {
-            Group {
-                if shown.isEmpty {
-                    ToolNote(
-                        text: connections.filtered ? String(localized: "没有符合条件的连接") : String(localized: "没有网络连接"))
+    @ViewBuilder
+    private func list(_ read: ConnectionsModel.Read) -> some View {
+        let shown = connections.shown
+        if shown.isEmpty {
+            if !connections.filtered {
+                EmptyPage(title: String(localized: "没有网络连接")) {}
+            } else {
+                EmptyPage(title: String(localized: "没有符合条件的连接")) {
+                    ActionButton(String(localized: "清除筛选"), kind: .plain) {
+                        connections.query = ""
+                        connections.protocols = .all
+                        connections.states = .all
+                    }
+                }
+            }
+        } else {
+            ToolList {
+                if read.truncated {
+                    Notice(
+                        String(localized: "连接太多，只列出了前 \(Int(connectionsLimit())) 条。"), .warn
+                    )
+                    .padding(.horizontal, Space.x12)
+                    .padding(.vertical, Space.x8)
+                }
+                if connections.filtered {
+                    ToolNote(String(localized: "筛选出 \(shown.count) 条"))
+                }
+                switch read.owners {
+                case .all: EmptyView()
+                case .own: ToolNote(String(localized: "当前用户不是 root，只能看到自己的进程。"))
+                case .none: ToolNote(String(localized: "这台主机没有 ss 命令，看不到占用连接的进程。"))
                 }
                 // The core lists a socket of one protocol, state and pair of
                 // addresses once.
                 ForEach(shown, id: \.id) { SocketRow(socket: $0) }
             }
-            .listRowBackground(Palette.chrome)
+            .id([AnyHashable(connections.protocols), AnyHashable(connections.states)])
         }
-        .listStyle(.plain)
-        .id([AnyHashable(connections.protocols), AnyHashable(connections.states)])
     }
 
-    static func words(_ problem: ToolProblem) -> String {
-        switch problem {
-        case .notConnected: String(localized: "终端没有连接。连接后这里显示主机的网络连接。")
-        case .unsupported(let system?): String(localized: "暂不支持查看 \(system) 的网络连接，目前只支持 Linux 主机。")
-        case .missing, .unsupported(nil): String(localized: "暂不支持查看这台主机的网络连接，目前只支持 Linux 主机。")
-        case .failed(let why): why
-        }
+    private static let words = ToolWords(
+        away: String(localized: "连接后这里显示主机的网络连接。"),
+        missing: unsupported(nil), unsupported: unsupported)
+
+    private static func unsupported(_ system: String?) -> ToolWords.Said {
+        .init(
+            title: system.map { String(localized: "暂不支持查看 \($0) 的网络连接") }
+                ?? String(localized: "暂不支持查看这台主机的网络连接"),
+            text: String(localized: "目前只支持 Linux 主机。"))
     }
 }
 
@@ -106,87 +121,73 @@ extension HostSocket {
     fileprivate var id: String { "\(`protocol`) \(state) \(local) \(peer)" }
 }
 
-/// One of `all` from a menu, on a chip that stands out while it narrows the
-/// list.
-private struct FilterMenu<Filter: Hashable>: View {
-    let all: [Filter]
-    @Binding var chosen: Filter
-    let none: Filter
-    let label: (Filter) -> String
-
-    var body: some View {
-        let narrows = chosen != none
-        Menu {
-            Picker(String(), selection: $chosen) {
-                ForEach(all, id: \.self) { Text(verbatim: label($0)).tag($0) }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(verbatim: label(chosen))
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold))
-            }
-            .font(.subheadline)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .foregroundStyle(narrows ? Palette.onAccent : Color.primary)
-            .background(narrows ? Color.accentColor : Color.secondary.opacity(0.14), in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-/// A socket in full: its protocol and state, its addresses, and what holds
-/// it, to select from.
+/// A socket in full: its state and protocol, what holds it, and its
+/// addresses, to select from.
 private struct SocketRow: View {
     let socket: HostSocket
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                StateTag(socket.protocol == .tcp ? "TCP" : "UDP", .secondary)
-                StateTag(Describe.socketState(socket), color)
-                Spacer(minLength: 0)
-                Text(verbatim: Describe.socketRole(socket.role))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 8, verticalSpacing: 3) {
-                field(String(localized: "本地"), socket.local, address: true)
-                // What listens has no peer to speak of.
-                if socket.role != .listening {
-                    field(String(localized: "远端"), socket.peer, address: true)
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: Space.x4) {
+                HStack(spacing: Space.x8) {
+                    StatusDot(color: color)
+                    Text(verbatim: Describe.socketState(socket))
+                        .type(.button)
+                        .fixedSize()
+                    Text(verbatim: about)
+                        .type(.dataSm, Palette.textMuted)
+                        .fixedSize()
+                    Text(verbatim: holder)
+                        .type(.note, Palette.textMuted)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                field(
-                    String(localized: "进程"),
-                    [Describe.socketProcesses(socket) ?? "—", socket.user].compactMap(\.self)
-                        .joined(separator: " · "),
-                    address: false)
+                .lineLimit(1)
+                Grid(
+                    alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.x12,
+                    verticalSpacing: Space.x2
+                ) {
+                    address(String(localized: "本地"), socket.local)
+                    // What listens has no peer to speak of.
+                    if socket.role != .listening {
+                        address(String(localized: "远端"), socket.peer)
+                    }
+                }
+                .padding(.leading, Space.x16)
             }
+            .padding(.vertical, Space.x12)
+            .padding(.horizontal, Space.x12)
+            CardLine()
         }
-        .padding(.vertical, 2)
     }
 
-    private func field(_ label: String, _ value: String, address: Bool) -> some View {
+    private func address(_ label: String, _ value: String) -> some View {
         GridRow {
             Text(verbatim: label)
-                .foregroundStyle(.secondary)
+                .type(.note, Palette.textMuted)
             Text(verbatim: value)
-                .font(address ? .system(.footnote, design: .monospaced) : .footnote)
+                .type(.data)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.footnote)
+    }
+
+    /// 「TCP · 传出」; what listens says that already.
+    private var about: String {
+        let name = socket.protocol == .tcp ? "TCP" : "UDP"
+        return socket.role == .listening
+            ? name : "\(name) · \(Describe.socketRole(socket.role))"
+    }
+
+    private var holder: String {
+        [Describe.socketProcesses(socket), socket.user].compactMap(\.self).joined(separator: " · ")
     }
 
     private var color: Color {
         switch socket.state {
-        case .listen: .green
-        case .established: .accentColor
-        case .closeWait: .orange
-        default: .secondary
+        case .listen, .established: Palette.ok
+        case .closeWait: Palette.warn
+        default: Palette.control
         }
     }
 }

@@ -99,18 +99,3 @@ extension LocalItem {
         return parts.joined(separator: " · ")
     }
 }
-
-/// A list of files, and its rows: its own, on the tools' ground.
-extension View {
-    func fileRows() -> some View {
-        listRowInsets(EdgeInsets(top: 0, leading: Space.x8, bottom: 0, trailing: Space.x8))
-            .listRowSeparator(.hidden)
-            .listRowBackground(Palette.chrome)
-    }
-
-    func fileList() -> some View {
-        listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .environment(\.defaultMinListRowHeight, 1)
-    }
-}

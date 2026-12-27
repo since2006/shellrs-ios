@@ -2,26 +2,58 @@ import SwiftUI
 import UIKit
 
 /// A tool's page: its bar, with what it is on under its name and what it
-/// does; then what it shows, `notice` said over it for a moment.
+/// does; then what it shows.
 struct ToolPage<Actions: View, Content: View>: View {
     let title: String
     var subtitle: String?
+    /// The subtitle is a machine's: a path, a version.
+    var mono = false
     /// The subtitle's colour, where it says something is not well.
     var subtitleColor = Palette.textMuted
-    @Binding var notice: String?
-    @ViewBuilder let actions: () -> Actions
-    @ViewBuilder let content: () -> Content
+    var lead: IconAction?
+    var menu: ToolTitleMenu?
+    @ViewBuilder let actions: Actions
+    @ViewBuilder let content: Content
 
     var body: some View {
         VStack(spacing: 0) {
-            ToolBar(title: title, subtitle: subtitle, subtitleColor: subtitleColor, actions: actions)
-            content()
+            ToolBar(
+                title: title, subtitle: subtitle, mono: mono, subtitleColor: subtitleColor, lead: lead,
+                menu: menu
+            ) { actions }
+            content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // On the panel's or the sidebar's own.
-        .scrollContentBackground(.hidden)
-        .toolNotice($notice)
     }
+}
+
+/// A tool of several pages: the `first`, and those opened from it, each on
+/// the tools' ground over the one it slides across.
+struct ToolStack<Step: Hashable, First: View, Page: View>: View {
+    @Binding var steps: [Step]
+    @ViewBuilder let first: () -> First
+    @ViewBuilder let page: (Step) -> Page
+
+    var body: some View {
+        NavigationStack(path: $steps) {
+            on(first())
+                .swipesBack()
+                .navigationDestination(for: Step.self) { on(page($0)) }
+        }
+    }
+
+    private func on(_ page: some View) -> some View {
+        page
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Palette.chrome)
+            .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+/// What a tool's name opens, and what VoiceOver calls that.
+struct ToolTitleMenu {
+    let label: String
+    let items: () -> [MenuItem]
 }
 
 /// The first line of a tool: its name, a line about what it is on, and what
@@ -30,16 +62,12 @@ struct ToolPage<Actions: View, Content: View>: View {
 struct ToolBar<Actions: View>: View {
     let title: String
     var subtitle: String?
+    /// The subtitle is a machine's: a path, a version.
+    var mono = false
     var subtitleColor = Palette.textMuted
     var lead: IconAction?
-    var menu: TitleMenu?
+    var menu: ToolTitleMenu?
     @ViewBuilder let actions: () -> Actions
-
-    /// What the name opens, and what VoiceOver calls that.
-    struct TitleMenu {
-        let label: String
-        let items: () -> [MenuItem]
-    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -52,10 +80,7 @@ struct ToolBar<Actions: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 0) { actions() }
-                .labelStyle(.iconOnly)
-                .menuStyle(.button)
-                .buttonStyle(ToolButtonStyle())
+            actions()
         }
         .padding(.leading, lead == nil ? Space.x20 : Space.x4)
         .padding(.trailing, Space.x8)
@@ -78,16 +103,16 @@ struct ToolBar<Actions: View>: View {
             }
             if let subtitle, !subtitle.isEmpty {
                 Text(verbatim: subtitle)
-                    .type(.dataSm, subtitleColor)
+                    .type(mono ? .dataSm : .note, subtitleColor)
                     .lineLimit(1)
-                    .truncationMode(menu == nil ? .middle : .head)
+                    .truncationMode(!mono ? .tail : menu == nil ? .middle : .head)
             }
         }
         .padding(.vertical, Space.x4)
     }
 
     private struct TitleButton<Words: View>: View {
-        let menu: TitleMenu
+        let menu: ToolTitleMenu
         @ViewBuilder let words: Words
         @Environment(Floating.self) private var floating
         @Environment(\.colorScheme) private var scheme
@@ -119,56 +144,31 @@ struct ToolBar<Actions: View>: View {
     }
 }
 
-private struct ToolButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var enabled
+// MARK: What a tool does
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 18))
-            .foregroundStyle(Palette.textSoft)
-            .frame(width: Dimens.touch, height: Dimens.touch)
-            .background(
-                configuration.isPressed ? Palette.selected : .clear,
-                in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-            )
-            .contentShape(Rectangle())
-            .opacity(enabled ? 1 : Opacity.disabled)
-    }
-}
-
-struct ToolTitle: View {
-    let title: String
-    var subtitle: String?
-    var color = Color.secondary
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Text(verbatim: title)
-                .font(.headline)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            if let subtitle, !subtitle.isEmpty {
-                Text(verbatim: subtitle)
-                    .font(.caption2)
-                    .foregroundStyle(color)
-                    .lineLimit(1)
-            }
-        }
-    }
-}
-
-/// A tool's 刷新, turning while it reads.
+/// A tool's 刷新, turning while it reads, once that takes a moment.
 struct RefreshButton: View {
     let reading: Bool
     let action: () -> Void
+    @State private var late = false
 
     var body: some View {
-        if reading {
-            ProgressView()
-                .controlSize(.small)
-                .frame(width: Dimens.touch, height: Dimens.touch)
-        } else {
-            IconAction(.refreshCw, String(localized: "刷新"), size: Dimens.icon, action: action)
+        Group {
+            if reading, late {
+                ProgressView()
+                    .tint(Palette.accent)
+                    .frame(width: Dimens.touch, height: Dimens.touch)
+                    .accessibilityLabel("正在读取…")
+            } else {
+                IconAction(.refreshCw, String(localized: "刷新"), size: Dimens.icon, action: action)
+            }
+        }
+        .task(id: reading) {
+            late = false
+            if reading {
+                try? await Task.sleep(for: .milliseconds(300))
+                late = !Task.isCancelled
+            }
         }
     }
 }
@@ -190,72 +190,78 @@ struct SearchButton: View {
     }
 }
 
-/// The search box under a tool's bar, focused when it opens.
-struct ToolSearchField: View {
-    let prompt: String
+/// The search box under a tool's bar, typed into as it opens.
+struct ToolSearch: View {
+    let placeholder: String
     @Binding var query: String
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField(text: $query, prompt: Text(verbatim: prompt)) { Text(verbatim: prompt) }
-                .focused($focused)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .submitLabel(.search)
-            if !query.isEmpty {
-                Button("清除", systemImage: "xmark.circle.fill") { query = "" }
-                    .labelStyle(.iconOnly)
-                    .foregroundStyle(.secondary)
-                    .buttonStyle(.plain)
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(Color.secondary.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .padding(.horizontal)
-        .padding(.vertical, 6)
-        .onAppear { focused = true }
+        SearchField(placeholder: placeholder, query: $query, focused: $focused)
+            .padding(.horizontal, Space.x16)
+            .padding(.top, Space.x2)
+            .padding(.bottom, Space.x8)
+            .onAppear { focused = true }
     }
 }
 
+// MARK: What it shows
+
+/// What a tool says where it has nothing to show of its host.
+struct ToolWords {
+    struct Said {
+        let title: String
+        var text: String?
+    }
+
+    /// Under 终端没有连接: what shows once it is.
+    let away: String
+    /// The program it is about is not there.
+    let missing: Said
+    /// Not a host it can read: `uname -s` when it said.
+    let unsupported: @MainActor (String?) -> Said
+}
+
 /// What a tool shows of its host: `content` of what it `read`, under why a
-/// later reading failed; with nothing to show, why (`words` says it for the
-/// tool), or that it is reading.
+/// later reading failed; with nothing to show, why, or that it is reading.
 struct ToolContent<Read, Content: View>: View {
     let read: Read?
     let unread: ToolProblem?
-    let icon: String
-    let words: (ToolProblem) -> String
+    let words: ToolWords
+    /// Reads it again; none for what does so by itself.
+    let again: (() -> Void)?
     @ViewBuilder let content: (Read) -> Content
 
     var body: some View {
         if let read, stillSays {
             VStack(spacing: 0) {
-                if let unread {
-                    Text(verbatim: words(unread))
-                        .font(.footnote)
-                        .foregroundStyle(.red)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal)
-                        .padding(.vertical, 8)
+                if case .failed(let why) = unread {
+                    Notice(String(localized: "读取失败：\(why)"), .bad)
+                        .padding(.horizontal, Space.x20)
+                        .padding(.bottom, Space.x12)
                 }
                 content(read)
             }
-        } else if let unread {
-            ContentUnavailableView {
-                Label {
-                    Text(verbatim: words(unread)).font(.callout)
-                } icon: {
-                    Image(systemName: unread == .notConnected ? "bolt.horizontal" : icon)
-                }
-            }
         } else {
-            ProgressView()
+            switch unread {
+            case .notConnected:
+                EmptyPage(
+                    icon: .unplug, title: String(localized: "终端没有连接"), text: words.away
+                ) {}
+            case .missing:
+                said(words.missing)
+            case .unsupported(let system):
+                said(words.unsupported(system))
+            case .failed(let why):
+                UnreadPage(why: why, again: again)
+            case nil:
+                WaitingPage(text: String(localized: "正在读取…"))
+            }
         }
+    }
+
+    private func said(_ said: ToolWords.Said) -> some View {
+        EmptyPage(icon: .ban, title: said.title, text: said.text) {}
     }
 
     /// What was read before a failed reading still says something.
@@ -267,282 +273,75 @@ struct ToolContent<Read, Content: View>: View {
     }
 }
 
-/// A line in an empty list: nothing the search or the tab lets through.
-struct ToolNote: View {
-    let text: String
+/// Why a page has nothing, and reading it again.
+struct UnreadPage: View {
+    let why: String
+    let again: (() -> Void)?
 
     var body: some View {
-        Text(verbatim: text)
-            .font(.callout)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .listRowSeparator(.hidden)
-    }
-}
-
-/// A line over a list that says something of all of it.
-struct ToolRemark: View {
-    let text: String
-    var color = Color.secondary
-
-    var body: some View {
-        Text(verbatim: text)
-            .font(.footnote)
-            .foregroundStyle(color)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal)
-            .padding(.vertical, 4)
-    }
-}
-
-/// A state in a soft tag of its colour.
-struct StateTag: View {
-    let text: String
-    let color: Color
-
-    init(_ text: String, _ color: Color) {
-        self.text = text
-        self.color = color
-    }
-
-    var body: some View {
-        Text(verbatim: text)
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(color)
-            .lineLimit(1)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(color.opacity(0.14), in: Capsule())
-    }
-}
-
-/// Tabs over a list as a row of chips that scrolls, each with how many are
-/// under it.
-struct ToolTabs<Tab: Hashable>: View {
-    let tabs: [Tab]
-    @Binding var selection: Tab
-    let label: (Tab) -> String
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(tabs, id: \.self) { tab in
-                    let selected = tab == selection
-                    Button {
-                        selection = tab
-                    } label: {
-                        Text(verbatim: label(tab))
-                            .font(.subheadline)
-                            .monospacedDigit()
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .foregroundStyle(selected ? Palette.onAccent : Color.primary)
-                            .background(
-                                selected ? Color.accentColor : Color.secondary.opacity(0.14), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal)
-            .padding(.vertical, 6)
-        }
-    }
-}
-
-/// A heading in a tool's list, with how many are under it.
-struct ToolHeading: View {
-    let title: String
-    var count: Int?
-
-    var body: some View {
-        Text(verbatim: count.map { "\(title) \($0)" } ?? title)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(.secondary)
-            .textCase(nil)
-    }
-}
-
-/// An icon's button in a row of a list, whose rest opens the row; it turns
-/// while `busy`.
-struct RowButton: View {
-    let title: String
-    let icon: String
-    var role: ButtonRole?
-    let action: () -> Void
-
-    var body: some View {
-        Button(role: role, action: action) {
-            Image(systemName: icon)
-                .frame(width: 36, height: 36)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.borderless)
-        .accessibilityLabel(Text(verbatim: title))
-    }
-}
-
-// MARK: Details
-
-/// A field of a thing's details: what it is, and its value to select from.
-struct DetailField: View {
-    let label: String
-    let value: String
-
-    init(_ label: String, _ value: String) {
-        self.label = label
-        self.value = value
-    }
-
-    var body: some View {
-        LabeledContent {
-            Text(verbatim: value)
-                .textSelection(.enabled)
-                .multilineTextAlignment(.trailing)
-        } label: {
-            Text(verbatim: label)
-        }
-    }
-}
-
-/// What a program printed, in its own face, to select from.
-struct Printed: View {
-    let text: String
-
-    var body: some View {
-        Text(verbatim: text)
-            .font(.system(.caption, design: .monospaced))
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// A log, shown from its newest lines, the last.
-struct PrintedLog: View {
-    let text: String
-
-    var body: some View {
-        ScrollView {
-            Printed(text: text)
-                .padding()
-        }
-        .defaultScrollAnchor(.bottom)
-    }
-}
-
-/// A thing's details or its log, `read` in full, why it could not be, or
-/// that it is on its way.
-struct ReadDetails<T, Content: View>: View {
-    let read: Result<T, Unread>?
-    @ViewBuilder let content: (T) -> Content
-
-    var body: some View {
-        Group {
-            switch read {
-            case nil:
-                ProgressView()
-            case .success(let read):
-                content(read)
-            case .failure(let why):
-                Text(verbatim: why.words)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding()
+        EmptyPage(icon: .circleAlert, title: String(localized: "读取失败"), text: why) {
+            if let again {
+                ActionButton(String(localized: "重试"), kind: .secondary, action: again)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
-/// The details of one thing of a tool's list, in a sheet: what can be done
-/// to it along the bottom. What a command did or could not do is said here
-/// while it shows.
-struct DetailsSheet<Actions: View, Commands: View, Content: View>: View {
-    let title: String
-    let subtitle: String
-    @Binding var notice: String?
-    @Binding var problem: String?
-    @ViewBuilder var actions: () -> Actions
-    @ViewBuilder let commands: () -> Commands
-    @ViewBuilder let content: () -> Content
-    @Environment(\.dismiss) private var dismiss
+/// A tool's list, on its ground: rows without lines, a line over them while
+/// they are scrolled.
+struct ToolList<Rows: View>: View {
+    @ViewBuilder let rows: Rows
+    @State private var scrolled = false
 
     var body: some View {
-        NavigationStack {
-            content()
-                // Above the commands, not over them.
-                .toolNotice($notice)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            commands()
-                        }
-                        .buttonStyle(.bordered)
-                        .padding(.horizontal)
-                        .padding(.vertical, 10)
-                    }
-                    .background(.bar)
-                }
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("关闭", systemImage: "xmark") { dismiss() }
-                    }
-                    ToolbarItem(placement: .principal) {
-                        ToolTitle(title: title, subtitle: subtitle)
-                    }
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        actions()
-                    }
-                }
+        List {
+            Group {
+                rows
+                Color.clear.frame(height: Space.x16)
+            }
+            .toolRows()
         }
-        .problemAlert($problem)
+        .toolList()
+        .onLeavingTop { scrolled = $0 }
+        .overlay(alignment: .top) { ScrollEdge(shown: scrolled) }
     }
-}
-
-// MARK: Saying and asking
-
-/// Something that takes something away, done once the user agrees.
-struct Asked {
-    let title: String
-    let message: String
-    let button: String
-    let run: () -> Void
 }
 
 extension View {
-    func asks(_ asked: Binding<Asked?>) -> some View {
-        confirmation(
-            Text(verbatim: asked.wrappedValue?.title ?? ""),
-            isPresented: Binding(get: { asked.wrappedValue != nil }, set: { if !$0 { asked.wrappedValue = nil } }),
-            presenting: asked.wrappedValue
-        ) { each in
-            Button(role: .destructive, action: each.run) { Text(verbatim: each.button) }
-        } message: { each in
-            Text(verbatim: each.message)
+    func toolRows() -> some View {
+        listRowInsets(EdgeInsets(top: 0, leading: Space.x8, bottom: 0, trailing: Space.x8))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Palette.chrome)
+    }
+
+    func toolList() -> some View {
+        listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, 1)
+    }
+}
+
+/// A tool's page of cards.
+struct ToolCards<Cards: View>: View {
+    var spacing = Space.x16
+    @ViewBuilder let cards: Cards
+    @State private var scrolled = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: spacing) { cards }
+                .padding(.horizontal, Space.x16)
+                .padding(.top, Space.x4)
+                .padding(.bottom, Space.x24)
         }
+        .onLeavingTop { scrolled = $0 }
+        .overlay(alignment: .top) { ScrollEdge(shown: scrolled) }
     }
+}
 
-    /// What a command could not do, until the user has seen it.
-    func problemAlert(_ problem: Binding<String?>) -> some View {
-        alert(
-            "出错了",
-            isPresented: Binding(get: { problem.wrappedValue != nil }, set: { if !$0 { problem.wrappedValue = nil } }),
-            presenting: problem.wrappedValue
-        ) { _ in
-            Button("好") {}
-        } message: { problem in
-            Text(verbatim: problem)
-        }
-    }
+// MARK: While it shows
 
-    /// Says `notice` along the bottom for a moment, as Android's toast.
-    func toolNotice(_ notice: Binding<String?>) -> some View {
-        modifier(ToolNotice(notice: notice))
-    }
-
+extension View {
     /// Runs `watch` while the tool shows, `session` is connected and the
     /// app is in front: nothing runs on the host for a list nobody looks
     /// at. `away` when the terminal is not connected.
@@ -551,35 +350,6 @@ extension View {
         watch: @escaping @MainActor () async -> Void
     ) -> some View {
         modifier(WhileConnected(session: session, away: away, watch: watch))
-    }
-}
-
-private struct ToolNotice: ViewModifier {
-    @Binding var notice: String?
-
-    func body(content: Content) -> some View {
-        content
-            .overlay(alignment: .bottom) {
-                if let notice {
-                    Text(verbatim: notice)
-                        .font(.footnote)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 9)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
-                        .padding()
-                        .transition(.opacity)
-                        .allowsHitTesting(false)
-                }
-            }
-            .animation(.easeInOut(duration: 0.2), value: notice)
-            .task(id: notice) {
-                guard let notice else { return }
-                UIAccessibility.post(notification: .announcement, argument: notice)
-                try? await Task.sleep(for: .seconds(3))
-                if !Task.isCancelled { self.notice = nil }
-            }
     }
 }
 

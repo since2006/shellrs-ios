@@ -21,9 +21,9 @@ struct DownloadsView: View {
                     ForEach(items) { row($0) }
                     Color.clear.frame(height: Space.x16)
                 }
-                .fileRows()
+                .toolRows()
             }
-            .fileList()
+            .toolList()
             .onLeavingTop { scrolled = $0 }
             .refreshable { folder.load() }
             .overlay {
@@ -75,31 +75,4 @@ private struct ShareSheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ sheet: UIActivityViewController, context: Context) {}
-}
-
-/// What a swiped row offers.
-struct SwipeAction: View {
-    let title: LocalizedStringKey
-    let icon: Lucide
-    let fill: Color
-    let action: () -> Void
-
-    init(_ title: LocalizedStringKey, _ icon: Lucide, _ fill: Color, action: @escaping () -> Void) {
-        self.title = title
-        self.icon = icon
-        self.fill = fill
-        self.action = action
-    }
-
-    var body: some View {
-        // Not `.destructive`: that takes the row away before it is asked.
-        Button(action: action) {
-            Label {
-                Text(title)
-            } icon: {
-                icon.image()
-            }
-        }
-        .tint(fill)
-    }
 }

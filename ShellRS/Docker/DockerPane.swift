@@ -1,6 +1,5 @@
 import ShellRSCore
 import SwiftUI
-import UIKit
 
 /// Docker beside a terminal or over it, as the desktop's right sidebar has
 /// it: the host's containers by compose project, its volumes, images and
@@ -8,161 +7,110 @@ import UIKit
 struct DockerPane: View {
     @Bindable var docker: DockerModel
     let session: TerminalSession
-    @State private var opened: Opened?
+    @State private var steps: [Step] = []
     @State private var asked: Asked?
 
-    private enum Opened: Identifiable {
+    fileprivate enum Step: Hashable {
         case container(DockerContainer)
+        case logs(DockerContainer)
         case item(DockerItem)
-
-        var id: String {
-            switch self {
-            case .container(let container): "container \(container.id)"
-            case .item(let item): "\(item.object) \(item.id)"
-            }
-        }
     }
 
     var body: some View {
-        ToolPage(
-            title: SideTool.docker.title, subtitle: docker.summary,
-            notice: opened == nil ? $docker.notice : .constant(nil)
-        ) {
-            RefreshButton(reading: docker.reading, action: docker.refresh)
-        } content: {
-            ToolContent(
-                read: docker.read, unread: docker.unread, icon: SideTool.docker.symbol, words: Self.words
-            ) { read in
-                ToolTabs(tabs: DockerTab.allCases, selection: $docker.tab) {
-                    "\(Self.label($0)) \(docker.count($0))"
-                }
-                list(read)
+        ToolStack(steps: $steps) {
+            lists
+        } page: { step in
+            switch step {
+            case .container(let container):
+                ContainerDetails(docker: docker, listed: container, steps: $steps, asked: $asked)
+            case .logs(let container):
+                LogPage(
+                    title: String(localized: "日志"), subtitle: container.name, back: .back($steps)
+                ) { await docker.logs(container.id) }
+            case .item(let item):
+                ItemDetails(docker: docker, listed: item, steps: $steps, asked: $asked)
             }
         }
         .task(id: session.state == .connected) { docker.refresh() }
-        .sheet(item: $opened) { opened in
-            switch opened {
-            case .container(let container): ContainerDetails(docker: docker, listed: container)
-            case .item(let item): ItemDetails(docker: docker, listed: item)
+        .toast($docker.notice)
+        .raises(.tool($asked, $docker.problem))
+    }
+
+    private var lists: some View {
+        ToolPage(title: SideTool.docker.title, subtitle: docker.summary) {
+            RefreshButton(reading: docker.reading, action: docker.refresh)
+        } content: {
+            ToolContent(
+                read: docker.read, unread: docker.unread, words: Self.words, again: docker.refresh
+            ) { read in
+                VStack(spacing: 0) {
+                    Segments(DockerTab.allCases, chosen: $docker.tab, count: docker.count) {
+                        Self.label($0)
+                    }
+                    .padding(.horizontal, Space.x16)
+                    .padding(.bottom, Space.x8)
+                    if docker.count(docker.tab) == 0 {
+                        EmptyPage(title: Self.empty(docker.tab)) {}
+                            .frame(maxHeight: .infinity)
+                    } else {
+                        list(read)
+                    }
+                }
             }
         }
-        .asks($asked)
-        .problemAlert(opened == nil ? $docker.problem : .constant(nil))
     }
 
     private func list(_ read: DockerModel.Read) -> some View {
-        List {
-            Group {
-                if docker.count(docker.tab) == 0 {
-                    ToolNote(text: Self.empty(docker.tab))
+        ToolList {
+            switch docker.tab {
+            case .containers:
+                ForEach(read.projects, id: \.name) { project in
+                    ProjectCard(
+                        project: project, docker: docker, asked: $asked
+                    ) { container($0) }
+                    .listRowInsets(
+                        EdgeInsets(
+                            top: Space.x4, leading: Space.x16, bottom: Space.x8, trailing: Space.x16))
                 }
-                switch docker.tab {
-                case .containers:
-                    ForEach(read.projects, id: \.name) { project in
-                        self.project(project)
-                        if docker.isUnfolded(project) {
-                            ForEach(project.containers, id: \.id) { container($0).padding(.leading, 24) }
-                        }
+                if !read.standalone.isEmpty {
+                    if !read.projects.isEmpty {
+                        ToolHeading(String(localized: "独立容器"), count: read.standalone.count)
                     }
-                    if !read.standalone.isEmpty {
-                        Section {
-                            ForEach(read.standalone, id: \.id) { container($0) }
-                        } header: {
-                            ToolHeading(title: String(localized: "独立容器"))
-                        }
-                    }
-                case .volumes: ForEach(read.volumes, id: \.id) { item($0) }
-                case .images: ForEach(read.images, id: \.id) { item($0) }
-                case .networks: ForEach(read.networks, id: \.id) { item($0) }
+                    ForEach(read.standalone, id: \.id) { container($0) }
                 }
+            case .volumes: ForEach(read.volumes, id: \.id) { item($0) }
+            case .images: ForEach(read.images, id: \.id) { item($0) }
+            case .networks: ForEach(read.networks, id: \.id) { item($0) }
             }
-            .listRowBackground(Palette.chrome)
+            if let engine = docker.engine {
+                ToolNote(engine)
+            }
         }
-        .listStyle(.plain)
         // Another tab is another list, from its top.
         .id(docker.tab)
     }
 
-    /// A compose project: how many of its containers run, all of them
-    /// started or stopped at once; a tap shows them.
-    private func project(_ project: DockerProject) -> some View {
-        let running = Int(project.running)
-        let total = project.containers.count
-        return HStack(spacing: 4) {
-            Button {
-                withAnimation { docker.toggle(project) }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .rotationEffect(.degrees(docker.isUnfolded(project) ? 90 : 0))
-                        .foregroundStyle(.secondary)
-                    Dot(color: running == 0 ? .secondary : running == total ? .green : .orange)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: project.name)
-                            .fontWeight(.medium)
-                            .lineLimit(1)
-                        Text("\(running)/\(total) 运行中")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        if let folder = project.workingDir {
-                            Text(verbatim: folder)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            commands(Containers(project), up: running > 0)
-        }
-    }
-
+    /// A container: its image and ports, and how it is doing.
     private func container(_ container: DockerContainer) -> some View {
-        HStack(spacing: 4) {
-            Button {
-                opened = .container(container)
-            } label: {
-                HStack(spacing: 8) {
-                    Dot(color: Self.color(container.state))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: container.name)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Text(
-                            verbatim:
-                                "\(Describe.containerState(container.state)) · \(container.ports.isEmpty ? container.image : container.ports)"
-                        )
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                    }
-                    Spacer(minLength: 0)
+        ToolRow(
+            source: container.id, name: container.name,
+            details: [container.image, container.ports].filter { !$0.isEmpty }
+                .joined(separator: " · "),
+            mono: true, busy: docker.busy == container.name
+        ) {
+            ContainerCommand.offered(up: container.up).map { command in
+                item(Describe.containerCommand(command), command.icon) {
+                    ask(docker, Containers(container), command, $asked)
                 }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            commands(Containers(container), up: container.up)
-        }
-    }
-
-    /// Stop while something in it is up, else start; and restart.
-    @ViewBuilder
-    private func commands(_ containers: Containers, up: Bool) -> some View {
-        if docker.busy == containers.name {
-            ProgressView()
-                .frame(width: 72, height: 36)
-        } else {
-            ForEach(ContainerCommand.offered(up: up), id: \.self) { command in
-                RowButton(title: Describe.containerCommand(command), icon: command.icon) {
-                    ask(docker, containers, command, $asked)
-                }
-                .disabled(docker.busy != nil)
-            }
+            } + (container.up ? [] : removal(DockerRemoval(container)))
+        } action: {
+            steps.append(.container(container))
+        } lead: {
+            StatusDot(color: container.state.color)
+        } tail: {
+            Text(verbatim: Describe.containerState(container.state))
+                .type(.note, container.state == .dead ? Palette.danger : Palette.textMuted)
+                .fixedSize()
         }
     }
 
@@ -170,46 +118,44 @@ struct DockerPane: View {
     /// it.
     private func item(_ item: DockerItem) -> some View {
         let name = Describe.dockerItem(item)
-        return HStack(spacing: 4) {
-            Button {
-                opened = .item(item)
-            } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: name)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(verbatim: item.detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if let usage = Describe.dockerUsage(item) {
-                        StateTag(usage, item.usage == .unused || item.usage == .builtin ? .secondary : .green)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            if docker.busy == name {
-                ProgressView()
-                    .frame(width: 36, height: 36)
-            } else if item.usage == .unused {
-                RowButton(title: String(localized: "删除"), icon: "trash", role: .destructive) {
-                    ask(docker, DockerRemoval(item), $asked)
-                }
-                .disabled(docker.busy != nil)
+        return ToolRow(
+            source: "\(item.object) \(item.id)", name: name, details: item.detail, mono: true,
+            busy: docker.busy == name, more: item.usage == .unused
+        ) {
+            item.usage == .unused ? Array(removal(DockerRemoval(item)).dropFirst()) : []
+        } action: {
+            steps.append(.item(item))
+        } lead: {
+        } tail: {
+            if let usage = Describe.dockerUsage(item) {
+                Text(verbatim: usage)
+                    .type(.note, Palette.textMuted)
+                    .fixedSize()
             }
         }
     }
 
-    static func words(_ problem: ToolProblem) -> String {
-        switch problem {
-        case .notConnected: String(localized: "终端没有连接。连接后这里显示主机上的容器。")
-        case .missing: String(localized: "这台主机没有安装 Docker。")
-        case .unsupported: String(localized: "暂不支持这台主机上的 Docker。")
-        case .failed(let why): why
+    /// One command runs at a time.
+    private func item(_ title: String, _ icon: Lucide, action: @escaping () -> Void) -> MenuItem {
+        var item = MenuItem(title, icon, action: action)
+        item.enabled = docker.busy == nil
+        return item
+    }
+
+    /// 删除, apart from what is over it.
+    private func removal(_ removal: DockerRemoval) -> [MenuItem] {
+        var item = MenuItem(String(localized: "删除"), .trash, danger: true) {
+            ask(docker, removal, $asked)
         }
+        item.enabled = docker.busy == nil
+        return [.rule, item]
+    }
+
+    private static let words = ToolWords(
+        away: String(localized: "连接后这里显示主机上的容器。"),
+        missing: .init(title: String(localized: "这台主机没有安装 Docker"))
+    ) { _ in
+        .init(title: String(localized: "暂不支持这台主机上的 Docker"))
     }
 
     private static func label(_ tab: DockerTab) -> String {
@@ -229,26 +175,77 @@ struct DockerPane: View {
         case .networks: String(localized: "没有网络")
         }
     }
+}
 
-    /// Green up, orange on its way or paused, red dead, the rest quiet.
-    private static func color(_ state: ContainerState) -> Color {
-        switch state {
-        case .running: .green
-        case .paused, .restarting, .removing: .orange
-        case .dead: .red
-        case .created, .exited: .secondary
+/// A compose project: how many of its containers run, all of them started or
+/// stopped at once; a tap shows them.
+private struct ProjectCard<Row: View>: View {
+    let project: DockerProject
+    let docker: DockerModel
+    @Binding var asked: Asked?
+    @ViewBuilder let row: (DockerContainer) -> Row
+
+    var body: some View {
+        let open = docker.isUnfolded(project)
+        CardColumn {
+            HStack(spacing: 0) {
+                HoldButton(source: "project \(project.name)", radius: 0) {
+                    []
+                } action: {
+                    withAnimation { docker.toggle(project) }
+                } content: {
+                    HStack(spacing: Space.x8) {
+                        FoldMark(open: open)
+                        VStack(alignment: .leading, spacing: Space.x2) {
+                            Text(verbatim: project.name)
+                                .type(.itemStrong)
+                                .truncationMode(.middle)
+                            Text("\(Int(project.running))/\(project.containers.count) 运行中")
+                                .type(.note, Palette.textMuted)
+                        }
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.leading, Space.x12)
+                    .padding(.vertical, Space.x6)
+                    .frame(minHeight: Dimens.row)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(open ? Text("已展开") : Text("已折叠"))
+                }
+                if docker.busy == project.name {
+                    BusyMark()
+                } else {
+                    ForEach(ContainerCommand.offered(up: project.running > 0), id: \.self) { command in
+                        IconAction(
+                            command.icon, Describe.containerCommand(command), size: Dimens.icon
+                        ) {
+                            ask(docker, Containers(project), command, $asked)
+                        }
+                        .disabled(docker.busy != nil)
+                    }
+                }
+            }
+            .padding(.trailing, Space.x4)
+            if open {
+                CardLine()
+                VStack(spacing: 0) {
+                    ForEach(project.containers, id: \.id) { row($0) }
+                }
+                .padding(.vertical, Space.x4)
+            }
         }
     }
 }
 
-private struct Dot: View {
-    let color: Color
-
-    var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 8, height: 8)
-            .accessibilityHidden(true)
+extension ContainerState {
+    /// Green up, orange on its way or paused, red dead, the rest quiet.
+    fileprivate var color: Color {
+        switch self {
+        case .running: Palette.ok
+        case .paused, .restarting, .removing: Palette.warn
+        case .dead: Palette.danger
+        case .created, .exited: Palette.control
+        }
     }
 }
 
@@ -257,11 +254,11 @@ extension ContainerCommand {
         [up ? .stop : .start, .restart]
     }
 
-    fileprivate var icon: String {
+    fileprivate var icon: Lucide {
         switch self {
-        case .start: "play.fill"
-        case .stop: "stop.fill"
-        case .restart: "arrow.clockwise"
+        case .start: .play
+        case .stop: .circleStop
+        case .restart: .rotateCw
         }
     }
 }
@@ -270,14 +267,18 @@ extension DockerRemoval {
     fileprivate init(_ item: DockerItem) {
         self.init(object: item.object, id: item.id, name: Describe.dockerItem(item))
     }
+
+    fileprivate init(_ container: DockerContainer) {
+        self.init(object: .container, id: container.id, name: container.name)
+    }
 }
 
 /// Runs `command` on `containers`, once agreed to if it takes something
 /// away.
 @MainActor
 private func ask(
-    _ docker: DockerModel, _ containers: Containers, _ command: ContainerCommand, _ asked: Binding<Asked?>,
-    done: @escaping () -> Void = {}
+    _ docker: DockerModel, _ containers: Containers, _ command: ContainerCommand,
+    _ asked: Binding<Asked?>, done: @escaping () -> Void = {}
 ) {
     let run = { docker.control(containers, command, done: done) }
     guard let question = DockerModel.question(containers, command) else {
@@ -285,141 +286,130 @@ private func ask(
         return
     }
     asked.wrappedValue = Asked(
-        title: question.title, message: question.message, button: Describe.containerCommand(command), run: run)
+        title: question.title, message: question.message,
+        button: Describe.containerCommand(command), run: run)
 }
 
 /// Removes it, once agreed to.
 @MainActor
 private func ask(
-    _ docker: DockerModel, _ removal: DockerRemoval, _ asked: Binding<Asked?>, removed: @escaping () -> Void = {}
+    _ docker: DockerModel, _ removal: DockerRemoval, _ asked: Binding<Asked?>,
+    removed: @escaping () -> Void = {}
 ) {
     let question = DockerModel.question(removal)
     asked.wrappedValue = Asked(
-        title: question.title, message: question.message, button: String(localized: "删除")
+        title: question.title, message: question.message, button: String(localized: "删除"),
+        danger: true
     ) { docker.remove(removal, removed: removed) }
 }
 
-/// A container in full and its output, with what can be done to it.
+// MARK: Details
+
+/// A container in full and the last of its output, with what can be done to
+/// it.
 private struct ContainerDetails: View {
-    @Bindable var docker: DockerModel
+    let docker: DockerModel
     let listed: DockerContainer
-    @Environment(\.dismiss) private var dismiss
-    @State private var logsShown = false
+    @Binding var steps: [DockerPane.Step]
+    @Binding var asked: Asked?
     /// Counts the commands run: both are read again after one.
     @State private var turn = 0
     @State private var details: Result<[DockerDetails], Unread>?
     @State private var logs: Result<String, Unread>?
-    @State private var asked: Asked?
 
     var body: some View {
         let container = docker.container(listed.id) ?? listed
-        DetailsSheet(
-            title: container.name, subtitle: "\(Describe.containerState(container.state)) · \(container.image)",
-            notice: $docker.notice, problem: $docker.problem
+        ToolPage(
+            title: container.name,
+            subtitle: "\(Describe.containerState(container.state)) · \(container.image)",
+            lead: .back($steps)
         ) {
-            if logsShown, let text = try? logs?.get() {
-                Button("复制日志", systemImage: "doc.on.doc") {
-                    UIPasteboard.general.string = text
-                    docker.notice = String(localized: "已复制")
-                }
-            }
-        } commands: {
-            if docker.busy == container.name {
-                ProgressView()
-            }
-            ForEach(ContainerCommand.offered(up: container.up), id: \.self) { command in
-                Button {
-                    ask(docker, Containers(container), command, $asked) { turn += 1 }
-                } label: {
-                    Label {
-                        Text(verbatim: Describe.containerCommand(command))
-                    } icon: {
-                        Image(systemName: command.icon)
-                    }
-                }
-                .disabled(docker.busy != nil)
-            }
             // Docker removes a running container only by force.
             if !container.up {
-                Button("删除", systemImage: "trash", role: .destructive) {
-                    let removal = DockerRemoval(object: .container, id: container.id, name: container.name)
-                    ask(docker, removal, $asked) { dismiss() }
+                RemoveAction(docker: docker, removal: DockerRemoval(container), asked: $asked) {
+                    steps.removeAll()
                 }
-                .disabled(docker.busy != nil)
             }
         } content: {
-            VStack(spacing: 0) {
-                Picker(String(), selection: $logsShown) {
-                    Text("详情").tag(false)
-                    Text("日志").tag(true)
+            ToolCards {
+                ActionGrid(
+                    actions: ContainerCommand.offered(up: container.up).map { command in
+                        .init(title: Describe.containerCommand(command), icon: command.icon) {
+                            ask(docker, Containers(container), command, $asked) { turn += 1 }
+                        }
+                    }
+                )
+                .disabled(docker.busy != nil)
+                CardSection(String(localized: "日志")) {
+                    LogCard(read: logs) { steps.append(.logs(container)) }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                if logsShown {
-                    ReadDetails(read: logs) { PrintedLog(text: $0) }
-                } else {
-                    ReadDetails(read: details) { Sections(sections: $0) }
-                }
+                ReadDetails(read: details) { DockerSections(sections: $0) }
             }
         }
         .task(id: turn) { details = await docker.details(.container, listed.id) }
-        .task(id: [turn, logsShown ? 1 : 0]) {
-            if logsShown {
-                logs = await docker.logs(listed.id)
-            }
-        }
-        .asks($asked)
+        .task(id: turn) { logs = await docker.logs(listed.id) }
     }
 }
 
 /// A volume, an image or a network in full, and removing it.
 private struct ItemDetails: View {
-    @Bindable var docker: DockerModel
+    let docker: DockerModel
     let listed: DockerItem
-    @Environment(\.dismiss) private var dismiss
+    @Binding var steps: [DockerPane.Step]
+    @Binding var asked: Asked?
     @State private var details: Result<[DockerDetails], Unread>?
-    @State private var asked: Asked?
 
     var body: some View {
         let item = docker.item(listed.object, listed.id) ?? listed
         let kept = Describe.dockerKept(item.usage)
-        DetailsSheet(
-            title: Describe.dockerItem(item), subtitle: "\(Describe.dockerObject(item.object)) · \(item.detail)",
-            notice: $docker.notice, problem: $docker.problem
+        ToolPage(
+            title: Describe.dockerItem(item),
+            subtitle: "\(Describe.dockerObject(item.object)) · \(item.detail)", lead: .back($steps)
         ) {
-        } commands: {
-            Button("删除", systemImage: "trash", role: .destructive) {
-                ask(docker, DockerRemoval(item), $asked) { dismiss() }
-            }
-            .disabled(kept != nil || docker.busy != nil)
-            if let kept {
-                Text(verbatim: kept)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            if kept == nil {
+                RemoveAction(docker: docker, removal: DockerRemoval(item), asked: $asked) {
+                    steps.removeAll()
+                }
             }
         } content: {
-            ReadDetails(read: details) { Sections(sections: $0) }
+            ToolCards {
+                ReadDetails(read: details) { DockerSections(sections: $0) }
+                if let kept {
+                    ToolNote(kept)
+                }
+            }
         }
-        .task(id: item) { details = await docker.details(item.object, item.id, usedBy: item.usedBy) }
-        .asks($asked)
+        .task(id: item) {
+            details = await docker.details(item.object, item.id, usedBy: item.usedBy)
+        }
     }
 }
 
-private struct Sections: View {
+/// 删除 on the bar of what it is about, which goes with it.
+private struct RemoveAction: View {
+    let docker: DockerModel
+    let removal: DockerRemoval
+    @Binding var asked: Asked?
+    let removed: () -> Void
+
+    var body: some View {
+        IconAction(.trash, String(localized: "删除"), size: Dimens.icon) {
+            ask(docker, removal, $asked, removed: removed)
+        }
+        .disabled(docker.busy != nil)
+    }
+}
+
+/// What Docker says of something, part by part.
+private struct DockerSections: View {
     let sections: [DockerDetails]
 
     var body: some View {
-        List {
-            // By where they are: a kind of part comes once, but lines and
-            // names may repeat.
-            ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
-                Section {
-                    part(section.body)
-                } header: {
-                    Text(verbatim: Describe.dockerSection(section.section))
-                }
+        // By where they are: a kind of part comes once, but lines and names
+        // may repeat.
+        ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+            if !section.body.isEmpty {
+                CardSection(Describe.dockerSection(section.section)) { part(section.body) }
             }
         }
     }
@@ -428,39 +418,22 @@ private struct Sections: View {
     private func part(_ part: DockerBody) -> some View {
         switch part {
         case .rows(let rows):
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                LongField(label: Describe.dockerLabel(row.label), value: Describe.dockerValue(row.value))
-            }
-            if rows.isEmpty { nothing }
-        case .names(let names):
-            ForEach(Array(names.enumerated()), id: \.offset) { _, name in
-                Text(verbatim: name).textSelection(.enabled)
-            }
-            if names.isEmpty { nothing }
-        case .lines(let lines):
-            if lines.isEmpty { nothing } else { Printed(text: lines.joined(separator: "\n")) }
+            FactCard(
+                rows.map {
+                    .init(Describe.dockerLabel($0.label), Describe.dockerValue($0.value), mono: true)
+                })
+        case .names(let names): PrintedCard(text: names.joined(separator: "\n"))
+        case .lines(let lines): PrintedCard(text: lines.joined(separator: "\n"))
         }
-    }
-
-    private var nothing: some View {
-        Text(verbatim: "—").foregroundStyle(.secondary)
     }
 }
 
-/// A field with its value under it: IDs, digests, paths and labels are
-/// long, on both sides.
-private struct LongField: View {
-    let label: String
-    let value: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(verbatim: value)
-                .font(.callout)
-                .textSelection(.enabled)
+extension DockerBody {
+    fileprivate var isEmpty: Bool {
+        switch self {
+        case .rows(let rows): rows.isEmpty
+        case .names(let names): names.isEmpty
+        case .lines(let lines): lines.isEmpty
         }
     }
 }

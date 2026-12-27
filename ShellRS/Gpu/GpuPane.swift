@@ -7,318 +7,299 @@ import SwiftUI
 struct GpuPane: View {
     @Bindable var gpu: GpuModel
     let session: TerminalSession
-    @State private var opened: Opened?
-
-    private struct Opened: Identifiable {
-        let process: GpuProcess
-        var id: String { "\(process.pid) \(process.device ?? "")" }
-    }
+    @State private var steps: [GpuProcess] = []
+    @State private var asked: Asked?
 
     var body: some View {
-        ToolPage(
-            title: SideTool.gpu.title, subtitle: gpu.read.map(Self.summary),
-            notice: opened == nil ? $gpu.notice : .constant(nil)
-        ) {
+        ToolStack(steps: $steps) {
+            devices
+        } page: {
+            GpuProcessPage(gpu: gpu, process: $0, steps: $steps, asked: $asked)
+        }
+        .whileConnected(session, away: gpu.notConnected, watch: gpu.watch)
+        .toast($gpu.notice)
+        .raises(.tool($asked, $gpu.problem))
+    }
+
+    private var devices: some View {
+        ToolPage(title: SideTool.gpu.title, subtitle: gpu.read.map(Self.summary)) {
             RefreshButton(reading: gpu.reading, action: gpu.refresh)
         } content: {
-            ToolContent(read: gpu.read, unread: gpu.unread, icon: SideTool.gpu.symbol, words: Self.words) { read in
-                List {
-                    about(read)
-                    if !read.devices.isEmpty {
-                        overview(read.summary)
-                        devices(read)
-                        processes(read)
-                    } else if read.errors.isEmpty {
-                        ToolNote(text: String(localized: "没有找到设备"))
+            ToolContent(read: gpu.read, unread: gpu.unread, words: Self.words, again: gpu.refresh) {
+                read in
+                if read.devices.isEmpty, read.errors.isEmpty {
+                    EmptyPage(title: String(localized: "没有找到设备")) {}
+                } else {
+                    ToolCards(spacing: Space.x12) {
+                        about(read)
+                        if !read.devices.isEmpty {
+                            overview(read.summary)
+                            devices(read)
+                            processes(read)
+                        }
                     }
                 }
             }
         }
-        .whileConnected(session, away: gpu.notConnected, watch: gpu.watch)
-        .sheet(item: $opened) { GpuProcessDetails(gpu: gpu, process: $0.process) }
-        .problemAlert(opened == nil ? $gpu.problem : .constant(nil))
     }
 
     /// 「共 8 个设备 · 已运行 32 天」.
     private static func summary(_ read: GpuReading) -> String {
         [
             String(localized: "共 \(read.devices.count) 个设备"),
-            read.uptimeSeconds.map { String(localized: "已运行 \(StatusFormat.uptime(TimeInterval($0)))") },
+            read.uptimeSeconds.map {
+                String(localized: "已运行 \(StatusFormat.uptime(TimeInterval($0)))")
+            },
         ].compactMap(\.self).joined(separator: " · ")
     }
 
-    static func words(_ problem: ToolProblem) -> String {
-        switch problem {
-        case .notConnected: String(localized: "终端没有连接。连接后这里显示主机的 GPU 和 NPU。")
-        case .missing, .unsupported:
-            String(localized: "这台主机上没有 nvidia-smi 或 npu-smi。目前支持 NVIDIA GPU 和华为昇腾 NPU。")
-        case .failed(let why): why
-        }
-    }
+    private static let words: ToolWords = {
+        let without = ToolWords.Said(
+            title: String(localized: "没有找到 nvidia-smi 或 npu-smi"),
+            text: String(localized: "目前支持 NVIDIA GPU 和华为昇腾 NPU。"))
+        return ToolWords(
+            away: String(localized: "连接后这里显示主机的 GPU 和 NPU。"), missing: without
+        ) { _ in without }
+    }()
 
     /// The model and the driver, that the readings stopped, and what a tool
     /// said instead of answering.
     @ViewBuilder
     private func about(_ read: GpuReading) -> some View {
         let driver =
-            read.drivers.isEmpty ? nil : String(localized: "驱动 \(read.drivers.joined(separator: ", "))")
+            read.drivers.isEmpty
+            ? nil : String(localized: "驱动 \(read.drivers.joined(separator: ", "))")
         let what = [read.model, driver].compactMap(\.self)
         if !what.isEmpty || gpu.paused || !read.errors.isEmpty {
-            Section {
+            VStack(alignment: .leading, spacing: Space.x8) {
                 if !what.isEmpty {
                     Text(verbatim: what.joined(separator: " · "))
-                        .font(.subheadline)
+                        .type(.note, Palette.textMuted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if gpu.paused {
-                    Text("已停止自动读取，点刷新按钮重试。")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
+                    Notice(String(localized: "已停止自动读取，点刷新按钮重试。"), .warn)
                 }
                 ForEach(Array(read.errors.enumerated()), id: \.offset) { _, error in
-                    Text(verbatim: Describe.gpuError(error))
-                        .font(.footnote)
-                        .foregroundStyle(.red)
+                    Notice(Describe.gpuError(error), .bad)
                 }
             }
+            .padding(.horizontal, Space.x4)
         }
     }
 
     /// The four figures over every device, two by two.
     private func overview(_ summary: GpuSummary) -> some View {
-        Section {
-            Grid(alignment: .topLeading, horizontalSpacing: 16, verticalSpacing: 12) {
-                GridRow {
-                    GpuFigure(title: String(localized: "平均利用率"), value: GpuFormat.share(summary.utilization))
-                    GpuFigure(
-                        title: String(localized: "显存"), value: GpuFormat.share(summary.memoryPercent),
-                        under: GpuFormat.memory(summary.memoryUsed, summary.memoryTotal))
-                }
-                GridRow {
-                    GpuFigure(
-                        title: String(localized: "最高温度"), value: GpuFormat.temperature(summary.temperature),
-                        color: summary.heat.color)
-                    GpuFigure(title: String(localized: "总功耗"), value: GpuFormat.power(summary.power))
-                }
-            }
-            .padding(.vertical, 4)
+        CardColumn {
+            FigureGrid(
+                Figure(String(localized: "平均利用率"), GpuFormat.share(summary.utilization)),
+                Figure(
+                    String(localized: "显存"), GpuFormat.memory(summary.memoryUsed, summary.memoryTotal)),
+                Figure(
+                    String(localized: "最高温度"), GpuFormat.temperature(summary.temperature),
+                    alert: summary.heat != .normal),
+                Figure(String(localized: "总功耗"), GpuFormat.power(summary.power))
+            )
+            .padding(Space.x16)
         }
     }
 
+    @ViewBuilder
     private func devices(_ read: GpuReading) -> some View {
-        Section {
-            ForEach(read.devices, id: \.key) { device in
-                // One model for all of them is said above already.
-                DeviceRow(device: device, named: read.model == nil, unfolded: gpu.isUnfolded(device)) {
-                    withAnimation { gpu.toggle(device) }
-                }
-            }
-        } header: {
-            HStack {
+        // With one device there is nothing to do all at once.
+        if read.devices.count > 1 {
+            HStack(spacing: 0) {
                 Text(verbatim: "\(String(localized: "设备")) \(read.devices.count)")
-                Spacer()
-                // With one device there is nothing to do all at once.
-                if read.devices.count > 1 {
-                    Button(gpu.everyUnfolded ? String(localized: "全部收起") : String(localized: "全部展开")) {
-                        withAnimation { gpu.toggleAll() }
-                    }
-                    .font(.footnote)
+                    .type(.section, Palette.textMuted)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                ActionButton(
+                    gpu.everyUnfolded ? String(localized: "全部收起") : String(localized: "全部展开"),
+                    kind: .plain
+                ) {
+                    withAnimation { gpu.toggleAll() }
                 }
             }
-            .textCase(nil)
+            .padding(.leading, Space.x4)
+            .padding(.bottom, -Space.x12)
+        }
+        ForEach(read.devices, id: \.key) { device in
+            // One model for all of them is said above already.
+            DeviceCard(device: device, named: read.model == nil, open: gpu.isUnfolded(device)) {
+                withAnimation { gpu.toggle(device) }
+            }
         }
     }
 
     private func processes(_ read: GpuReading) -> some View {
-        Section {
-            if read.processes.isEmpty {
-                Text("没有计算进程")
-                    .foregroundStyle(.secondary)
-            }
-            // By where they are: one process may compute on several devices,
-            // or on two slices of one.
-            ForEach(Array(read.processes.enumerated()), id: \.offset) { _, process in
-                Button {
-                    opened = Opened(process: process)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 8) {
-                            Text(verbatim: process.title)
-                                .font(.system(.subheadline, design: .monospaced))
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                            Text(verbatim: GpuFormat.amount(process.memory))
-                                .font(.subheadline)
-                                .monospacedDigit()
-                                .foregroundStyle(Color.accentColor)
-                        }
-                        Text(verbatim: "\(process.device ?? "—") · PID \(process.pid) · \(process.user ?? "—")")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    .contentShape(Rectangle())
+        CardSection("\(String(localized: "计算进程")) \(read.processes.count)") {
+            CardColumn {
+                if read.processes.isEmpty {
+                    Text("没有计算进程")
+                        .type(.body, Palette.textMuted)
+                        .padding(.horizontal, Space.x16)
+                        .frame(maxWidth: .infinity, minHeight: Dimens.rowSetting, alignment: .leading)
                 }
-                .buttonStyle(.plain)
-            }
-        } header: {
-            Text(verbatim: "\(String(localized: "计算进程")) \(read.processes.count)")
-                .textCase(nil)
-        }
-    }
-}
-
-extension LoadLevel {
-    /// Only what is worth a look stands out.
-    fileprivate var color: Color {
-        switch self {
-        case .normal: .primary
-        case .high: .orange
-        case .critical: .red
-        }
-    }
-}
-
-private struct GpuFigure: View {
-    let title: String
-    let value: String
-    var under: String?
-    var color = Color.primary
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(verbatim: value)
-                .font(.title3.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(color)
-            if let under {
-                Text(verbatim: under)
-                    .font(.caption2)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                // By where they are: one process may compute on several
+                // devices, or on two slices of one.
+                ForEach(Array(read.processes.enumerated()), id: \.offset) { index, process in
+                    if index > 0 { CardLine() }
+                    PressRow {
+                        steps.append(process)
+                    } content: {
+                        VStack(alignment: .leading, spacing: Space.x2) {
+                            Text(verbatim: process.title)
+                                .type(.dataLg)
+                            Text(
+                                verbatim:
+                                    "\(process.device ?? "—") · PID \(process.pid) · \(process.user ?? "—")"
+                            )
+                            .type(.data, Palette.textMuted)
+                        }
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Text(verbatim: GpuFormat.amount(process.memory))
+                            .type(.dataLg)
+                            .fixedSize()
+                    }
+                }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .padding(.top, Space.x4)
     }
 }
 
 /// A device: its heat and power, how busy it is and its memory; a tap
 /// unfolds what it is.
-private struct DeviceRow: View {
+private struct DeviceCard: View {
     let device: GpuDevice
     let named: Bool
-    let unfolded: Bool
+    let open: Bool
     let toggle: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        CardColumn {
             Button(action: toggle) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Space.x12) {
                     heading
                     if device.healthLevel != .normal {
-                        StateTag(Describe.gpuHealth(device.health), device.healthLevel.color)
+                        Notice(
+                            Describe.gpuHealth(device.health),
+                            device.healthLevel == .critical ? .bad : .warn)
                     }
                     // Busy or full is how training and serving run, so
                     // neither is coloured as a worry.
-                    Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 6) {
+                    Grid(
+                        alignment: .leading, horizontalSpacing: Space.x12, verticalSpacing: Space.x4
+                    ) {
                         bar(
-                            String(localized: "利用率"), device.utilization, GpuFormat.share(device.utilization),
-                            .green)
+                            String(localized: "利用率"), device.utilization,
+                            GpuFormat.share(device.utilization))
                         bar(
                             String(localized: "显存"), device.memoryPercent,
-                            GpuFormat.memory(device.memoryUsed, device.memoryTotal), .accentColor)
+                            GpuFormat.memory(device.memoryUsed, device.memoryTotal))
                     }
                 }
-                .contentShape(Rectangle())
+                .padding(Space.x16)
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(open ? Text("已展开") : Text("已折叠"))
             }
-            .buttonStyle(.plain)
-            if unfolded {
-                Group {
-                    DetailField(String(localized: "型号"), device.name)
-                    if let uuid = device.uuid { DetailField("UUID", uuid) }
-                    if let bus = device.busId { DetailField(String(localized: "总线 ID"), bus) }
-                    if let pstate = device.pstate { DetailField(String(localized: "性能状态"), pstate) }
-                    DetailField(String(localized: "功耗"), GpuFormat.power(device.power, limit: device.powerLimit))
-                    if let fan = device.fan { DetailField(String(localized: "风扇"), GpuFormat.share(fan)) }
-                    if device.showsHealth {
-                        DetailField(String(localized: "健康状态"), Describe.gpuHealth(device.health))
-                    }
+            .buttonStyle(PressStyle(radius: 0))
+            if open {
+                ForEach(Array(facts.enumerated()), id: \.offset) { _, fact in
+                    CardLine()
+                    FactRow(fact.0, fact.1, mono: true, copies: true, long: true)
                 }
-                .font(.footnote)
             }
         }
-        .padding(.vertical, 2)
+    }
+
+    private var facts: [(String, String)] {
+        [
+            (String(localized: "型号"), device.name),
+            ("UUID", device.uuid),
+            (String(localized: "总线 ID"), device.busId),
+            (String(localized: "性能状态"), device.pstate),
+            (String(localized: "功耗"), GpuFormat.power(device.power, limit: device.powerLimit)),
+            (String(localized: "风扇"), device.fan.map(GpuFormat.share)),
+            (
+                String(localized: "健康状态"),
+                device.showsHealth ? Describe.gpuHealth(device.health) : nil
+            ),
+        ].compactMap { label, value in value.map { (label, $0) } }
     }
 
     private var heading: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .rotationEffect(.degrees(unfolded ? 90 : 0))
-                .foregroundStyle(.secondary)
-            Text(verbatim: device.label)
-                .fontWeight(.medium)
-            Text(verbatim: named ? device.name : "")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            Text(verbatim: GpuFormat.temperature(device.temperature))
-                .foregroundStyle(device.heat.color)
-            Text(verbatim: GpuFormat.power(device.power))
-                .foregroundStyle(.secondary)
+        HStack(spacing: Space.x12) {
+            VStack(alignment: .leading, spacing: Space.x2) {
+                Text(verbatim: device.label)
+                    .type(.itemStrong)
+                if named {
+                    Text(verbatim: device.name)
+                        .type(.note, Palette.textMuted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if device.heat != .normal {
+                LucideIcon(
+                    .triangleAlert, size: 14, color: Palette.warn, weight: Lucide.Weight.strong)
+            }
+            VStack(alignment: .trailing, spacing: 0) {
+                Text(verbatim: GpuFormat.temperature(device.temperature))
+                    .type(.data)
+                Text(verbatim: GpuFormat.power(device.power))
+                    .type(.data, Palette.textMuted)
+            }
+            .fixedSize()
+            FoldMark(open: open)
         }
-        .font(.subheadline)
-        .monospacedDigit()
         .lineLimit(1)
     }
 
-    private func bar(_ title: String, _ percent: Float?, _ text: String, _ color: Color) -> some View {
+    private func bar(_ title: String, _ percent: Float?, _ text: String) -> some View {
         GridRow {
             Text(verbatim: title)
-                .foregroundStyle(.secondary)
-            ThinMeter(percent: percent.map(Double.init), fill: color)
+                .type(.note, Palette.textMuted)
+            ThinMeter(percent: percent.map(Double.init), fill: Palette.ok)
             Text(verbatim: text)
-                .monospacedDigit()
+                .type(.data)
+                .fixedSize()
                 .gridColumnAlignment(.trailing)
         }
-        .font(.caption)
         .lineLimit(1)
     }
 }
 
 /// A process with its whole command line, and ending it.
-private struct GpuProcessDetails: View {
-    @Bindable var gpu: GpuModel
+private struct GpuProcessPage: View {
+    let gpu: GpuModel
     let process: GpuProcess
-    @Environment(\.dismiss) private var dismiss
-    @State private var asked: Asked?
+    @Binding var steps: [GpuProcess]
+    @Binding var asked: Asked?
 
     var body: some View {
-        DetailsSheet(
-            title: process.program, subtitle: "PID \(process.pid) · \(process.user ?? "—")", notice: $gpu.notice,
-            problem: $gpu.problem
+        ToolPage(
+            title: process.program, subtitle: "PID \(process.pid) · \(process.user ?? "—")",
+            mono: true, lead: .back($steps)
         ) {
-        } commands: {
-            EndProcessButtons(pid: process.pid, name: process.program, user: process.user, asked: $asked) { force in
-                gpu.end(process, force: force) { dismiss() }
-            }
+            CopyAction(String(localized: "复制命令"), process.title)
         } content: {
-            List {
-                Section {
-                    Printed(text: process.title)
-                } header: {
-                    Text("完整命令")
+            ToolCards {
+                EndProcessButtons(
+                    pid: process.pid, name: process.program, user: process.user, asked: $asked
+                ) { force in
+                    gpu.end(process, force: force) { steps.removeAll() }
                 }
-                Section {
-                    DetailField(String(localized: "gpu.device", defaultValue: "设备"), process.device ?? "—")
-                    DetailField(String(localized: "显存"), GpuFormat.amount(process.memory))
+                CardSection(String(localized: "完整命令")) {
+                    PrintedCard(text: process.title)
                 }
+                FactCard([
+                    .init(
+                        String(localized: "gpu.device", defaultValue: "设备"), process.device,
+                        mono: true),
+                    .init(String(localized: "显存"), GpuFormat.amount(process.memory), mono: true),
+                ])
             }
         }
-        .asks($asked)
     }
 }

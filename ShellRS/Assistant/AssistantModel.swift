@@ -201,11 +201,11 @@ extension Approval {
         }
     }
 
-    var symbol: String {
+    var icon: Lucide {
         switch self {
-        case .ask: "hand.raised"
-        case .approveForMe: "checkmark.shield"
-        case .fullAccess: "exclamationmark.shield"
+        case .ask: .circleQuestionMark
+        case .approveForMe: .shieldCheck
+        case .fullAccess: .shieldAlert
         }
     }
 }

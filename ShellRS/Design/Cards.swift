@@ -28,22 +28,38 @@ struct FactRow: View {
     var mono = false
     /// Selected by holding it.
     var copies = false
+    /// Either side may be too long for one line: then each has its own.
+    var long = false
     @Environment(\.largeText) private var large
 
-    init(_ label: String, _ value: String, mono: Bool = false, copies: Bool = false) {
+    init(
+        _ label: String, _ value: String, mono: Bool = false, copies: Bool = false,
+        long: Bool = false
+    ) {
         self.label = label
         self.value = value
         self.mono = mono
         self.copies = copies
+        self.long = long
     }
 
     var body: some View {
-        let stacks = large || value.contains("\n")
+        if long, !value.contains("\n") {
+            ViewThatFits(in: .horizontal) {
+                row(stacks: false)
+                row(stacks: true)
+            }
+        } else {
+            row(stacks: large || value.contains("\n"))
+        }
+    }
+
+    private func row(stacks: Bool) -> some View {
         let layout =
             stacks
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.x2))
             : AnyLayout(HStackLayout(spacing: Space.x16))
-        layout {
+        return layout {
             Text(label)
                 .type(.body)
                 .layoutPriority(1)

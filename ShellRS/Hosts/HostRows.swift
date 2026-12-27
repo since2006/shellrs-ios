@@ -45,45 +45,13 @@ struct HostActions {
 }
 
 extension View {
-    /// How far in a row at `depth` is, and the lines from the groups it is
-    /// in to it.
-    fileprivate func inTree(_ depth: Int) -> some View {
-        let steps = min(depth, TreeRow.deepest)
-        let indent: CGFloat = 25
-        return padding(.leading, Space.x4 + indent * CGFloat(steps))
-            .padding(.trailing, Space.x8)
-            .background(alignment: .leading) {
-                HStack(spacing: indent - 1) {
-                    ForEach(0..<steps, id: \.self) { _ in
-                        Palette.line.frame(width: 1)
-                    }
-                }
-                .padding(.leading, 24)
-            }
-    }
-
     /// Swiped to the left, a row asks to delete; to the right, it edits.
     fileprivate func swipes(delete: @escaping () -> Void, edit: @escaping () -> Void) -> some View {
         swipeActions {
-            // Not `.destructive`: that takes the row away before it is asked.
-            Button(action: delete) {
-                Label {
-                    Text("删除")
-                } icon: {
-                    Lucide.trash.image()
-                }
-            }
-            .tint(Palette.dangerFill)
+            SwipeAction("删除", .trash, Palette.dangerFill, action: delete)
         }
         .swipeActions(edge: .leading) {
-            Button(action: edit) {
-                Label {
-                    Text("编辑")
-                } icon: {
-                    Lucide.pencil.image()
-                }
-            }
-            .tint(Palette.control)
+            SwipeAction("编辑", .pencil, Palette.control, action: edit)
         }
     }
 }
@@ -229,7 +197,7 @@ struct GroupItem: View {
         } action: {
             onExpand(!expanded)
         } content: {
-            line
+            FoldLine(name: name, count: count, open: expanded)
         }
         .accessibilityLabel(name)
         .accessibilityValue(
@@ -250,24 +218,6 @@ struct GroupItem: View {
                     actions.editGroup(group)
                 }
         }
-    }
-
-    private var line: some View {
-        HStack(spacing: Space.x8) {
-            LucideIcon(
-                .chevronRight, size: 18, color: Palette.textMuted, weight: Lucide.Weight.strong
-            )
-            .rotationEffect(.degrees(expanded ? 90 : 0))
-            Text(name)
-                .type(.button)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text(String(count))
-                .type(.data, Palette.textMuted)
-        }
-        .padding(.horizontal, Space.x12)
-        .padding(.vertical, Space.x6)
-        .frame(minHeight: Dimens.rowCompact)
     }
 }
 

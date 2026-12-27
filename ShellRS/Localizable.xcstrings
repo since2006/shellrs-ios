@@ -9021,16 +9021,6 @@
         }
       }
     },
-    "AI 助手还没有启用。到「设置 › AI 助手」添加模型服务，再打开「启用 AI 助手」。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The AI assistant is off. In Settings › AI assistant, add a model service, then turn on Enable AI assistant."
-          }
-        }
-      }
-    },
     "还没有模型服务。添加一个，就能在这里问这台主机的事。": {
       "localizations": {
         "en": {
@@ -9097,16 +9087,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "This model service doesn’t report usage"
-          }
-        }
-      }
-    },
-    "输入 %@ · 输出 %@ · 缓存读取 %@ · 缓存写入 %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Input %1$@ · output %2$@ · cache read %3$@ · cache write %4$@"
           }
         }
       }
@@ -9189,16 +9169,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancelled"
-          }
-        }
-      }
-    },
-    "%@ · 后台执行，另开一个通道，不打扰终端": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ · in the background, on a channel of its own beside the terminal"
           }
         }
       }
@@ -10733,26 +10703,6 @@
         }
       }
     },
-    "终端没有连接。连接后这里显示主机的 GPU 和 NPU。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The terminal isn’t connected. Once it is, the host’s GPUs and NPUs show here."
-          }
-        }
-      }
-    },
-    "这台主机上没有 nvidia-smi 或 npu-smi。目前支持 NVIDIA GPU 和华为昇腾 NPU。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This host has neither nvidia-smi nor npu-smi. NVIDIA GPUs and Huawei Ascend NPUs are supported."
-          }
-        }
-      }
-    },
     "没有找到设备": {
       "localizations": {
         "en": {
@@ -11005,16 +10955,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear"
-          }
-        }
-      }
-    },
-    "无法读取 Docker：%@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t read Docker: %@"
           }
         }
       }
@@ -11451,36 +11391,6 @@
         }
       }
     },
-    "终端没有连接。连接后这里显示主机的进程。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The terminal isn’t connected. Once it is, the host’s processes show here."
-          }
-        }
-      }
-    },
-    "暂不支持管理 %@ 的进程，目前只支持 Linux 主机。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Processes on %@ can’t be managed yet. Only Linux hosts are supported."
-          }
-        }
-      }
-    },
-    "暂不支持管理这台主机的进程，目前只支持 Linux 主机。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This host’s processes can’t be managed yet. Only Linux hosts are supported."
-          }
-        }
-      }
-    },
     "搜索进程名称、PID 或用户": {
       "localizations": {
         "en": {
@@ -11529,16 +11439,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No processes"
-          }
-        }
-      }
-    },
-    "没有符合条件的进程": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No matching processes"
           }
         }
       }
@@ -11751,36 +11651,6 @@
         }
       }
     },
-    "终端没有连接。连接后这里显示主机上的历史命令。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The terminal isn’t connected. Once it is, the host’s command history shows here."
-          }
-        }
-      }
-    },
-    "这台主机上还没有历史命令：没有找到 bash、zsh 或 fish 的历史文件。bash 和 zsh 一般在退出时才写入。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This host has no command history yet. There’s no bash, zsh or fish history file, and bash and zsh usually write theirs when they exit."
-          }
-        }
-      }
-    },
-    "暂不支持读取这台主机的历史命令，只支持 bash、zsh 和 fish。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This host’s history can’t be read yet. Only bash, zsh and fish are supported."
-          }
-        }
-      }
-    },
     "读取失败：%@": {
       "localizations": {
         "en": {
@@ -11817,16 +11687,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Commands run in this terminal show up here once zsh exits, or on refresh with SHARE_HISTORY or INC_APPEND_HISTORY set, as oh-my-zsh does."
-          }
-        }
-      }
-    },
-    "没有符合条件的命令": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No matching commands"
           }
         }
       }
@@ -12191,16 +12051,6 @@
         }
       }
     },
-    "没有符合条件的片段": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No matching snippets"
-          }
-        }
-      }
-    },
     "已折叠": {
       "localizations": {
         "en": {
@@ -12295,16 +12145,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "It’s deleted on your other synced devices too."
-          }
-        }
-      }
-    },
-    "无法列出 tmux 会话：%@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn’t list the tmux sessions: %@"
           }
         }
       }
@@ -12505,16 +12345,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "End process"
-          }
-        }
-      }
-    },
-    "终端没有连接。连接后这里显示主机的 CPU、内存、网络和磁盘。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The terminal isn’t connected. Once it is, the host’s CPU, memory, network and disks show here."
           }
         }
       }
@@ -12831,36 +12661,6 @@
         }
       }
     },
-    "终端没有连接。连接后这里显示主机上的容器。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The terminal isn’t connected. Once it is, the host’s containers show here."
-          }
-        }
-      }
-    },
-    "这台主机没有安装 Docker。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Docker isn’t installed on this host."
-          }
-        }
-      }
-    },
-    "暂不支持这台主机上的 Docker。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Docker on this host isn’t supported yet."
-          }
-        }
-      }
-    },
     "卷": {
       "localizations": {
         "en": {
@@ -12967,16 +12767,6 @@
         }
       }
     },
-    "详情": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Details"
-          }
-        }
-      }
-    },
     "日志": {
       "localizations": {
         "en": {
@@ -13007,32 +12797,12 @@
         }
       }
     },
-    "终端没有连接。连接后这里显示主机上的 tmux 会话。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The terminal isn’t connected. Once it is, the host’s tmux sessions show here."
-          }
-        }
-      }
-    },
     "远端未安装 tmux": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "tmux isn’t installed on the host"
-          }
-        }
-      }
-    },
-    "暂不支持这台主机上的 tmux。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "tmux on this host isn’t supported yet."
           }
         }
       }
@@ -13073,22 +12843,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld attached"
-          }
-        }
-      }
-    },
-    "tmux.detached": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Detached"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未连接"
           }
         }
       }
@@ -13397,46 +13151,6 @@
         }
       }
     },
-    "终端没有连接。连接后这里显示主机的系统服务。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The terminal isn’t connected. Once it is, the host’s services show here."
-          }
-        }
-      }
-    },
-    "这台主机没有使用 systemd，暂不支持管理它的服务。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This host doesn’t use systemd, so its services can’t be managed yet."
-          }
-        }
-      }
-    },
-    "暂不支持管理 %@ 的服务，目前只支持使用 systemd 的 Linux 主机。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Services on %@ can’t be managed yet. Only Linux hosts with systemd are supported."
-          }
-        }
-      }
-    },
-    "暂不支持管理这台主机的服务，目前只支持使用 systemd 的 Linux 主机。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This host’s services can’t be managed yet. Only Linux hosts with systemd are supported."
-          }
-        }
-      }
-    },
     "搜索服务名称或描述": {
       "localizations": {
         "en": {
@@ -13467,16 +13181,6 @@
         }
       }
     },
-    "没有符合条件的服务": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No matching services"
-          }
-        }
-      }
-    },
     "自定义服务": {
       "localizations": {
         "en": {
@@ -13493,22 +13197,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No description"
-          }
-        }
-      }
-    },
-    "service.copy_journal": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copy journal"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "复制日志"
           }
         }
       }
@@ -13615,36 +13303,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unit file"
-          }
-        }
-      }
-    },
-    "终端没有连接。连接后这里显示主机的网络连接。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The terminal isn’t connected. Once it is, the host’s sockets show here."
-          }
-        }
-      }
-    },
-    "暂不支持查看 %@ 的网络连接，目前只支持 Linux 主机。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sockets on %@ can’t be listed yet. Only Linux hosts are supported."
-          }
-        }
-      }
-    },
-    "暂不支持查看这台主机的网络连接，目前只支持 Linux 主机。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This host’s sockets can’t be listed yet. Only Linux hosts are supported."
           }
         }
       }
@@ -14244,6 +13902,428 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld unfinished batches"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "执行中…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running…"
+          }
+        }
+      }
+    },
+    "AI 助手想读取这个文件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI assistant wants to read this file"
+          }
+        }
+      }
+    },
+    "AI 助手想执行这条命令": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI assistant wants to run this command"
+          }
+        }
+      }
+    },
+    "用量 %@ tokens": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage: %@ tokens"
+          }
+        }
+      }
+    },
+    "输入 %@ · 输出 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input %1$@ · output %2$@"
+          }
+        }
+      }
+    },
+    "缓存读取 %@ · 缓存写入 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache read %1$@ · cache write %2$@"
+          }
+        }
+      }
+    },
+    "AI 助手还没有启用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI assistant is off"
+          }
+        }
+      }
+    },
+    "到「设置 › AI 助手」添加模型服务，再打开「启用 AI 助手」。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Settings › AI assistant, add a model service, then turn on Enable AI assistant."
+          }
+        }
+      }
+    },
+    "还没有模型服务": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No model service yet"
+          }
+        }
+      }
+    },
+    "添加一个，就能在这里问这台主机的事。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add one to ask about this host here."
+          }
+        }
+      }
+    },
+    "查看全部日志": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View all logs"
+          }
+        }
+      }
+    },
+    "读取失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load"
+          }
+        }
+      }
+    },
+    "%lld 个运行中，共 %lld 个": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld running of %2$lld"
+          }
+        }
+      }
+    },
+    "连接后这里显示主机上的容器。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once it is, the host’s containers show here."
+          }
+        }
+      }
+    },
+    "这台主机没有安装 Docker": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Docker isn’t installed on this host"
+          }
+        }
+      }
+    },
+    "暂不支持这台主机上的 Docker": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Docker on this host isn’t supported yet"
+          }
+        }
+      }
+    },
+    "没有找到 nvidia-smi 或 npu-smi": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No nvidia-smi or npu-smi found"
+          }
+        }
+      }
+    },
+    "目前支持 NVIDIA GPU 和华为昇腾 NPU。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NVIDIA GPUs and Huawei Ascend NPUs are supported."
+          }
+        }
+      }
+    },
+    "连接后这里显示主机的 GPU 和 NPU。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once it is, the host’s GPUs and NPUs show here."
+          }
+        }
+      }
+    },
+    "连接后这里显示主机的进程。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once it is, the host’s processes show here."
+          }
+        }
+      }
+    },
+    "暂不支持管理 %@ 的进程": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processes on %@ can’t be managed yet"
+          }
+        }
+      }
+    },
+    "暂不支持管理这台主机的进程": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This host’s processes can’t be managed yet"
+          }
+        }
+      }
+    },
+    "目前只支持 Linux 主机。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only Linux hosts are supported."
+          }
+        }
+      }
+    },
+    "连接后这里显示主机的 CPU、内存、网络和磁盘。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once it is, the host’s CPU, memory, network and disks show here."
+          }
+        }
+      }
+    },
+    "清除筛选": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear filters"
+          }
+        }
+      }
+    },
+    "连接后这里显示主机的网络连接。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once it is, the host’s sockets show here."
+          }
+        }
+      }
+    },
+    "暂不支持查看 %@ 的网络连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sockets on %@ can’t be listed yet"
+          }
+        }
+      }
+    },
+    "暂不支持查看这台主机的网络连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This host’s sockets can’t be listed yet"
+          }
+        }
+      }
+    },
+    "连接后这里显示主机上的历史命令。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once it is, the host’s command history shows here."
+          }
+        }
+      }
+    },
+    "没有找到 bash、zsh 或 fish 的历史文件。bash 和 zsh 一般在退出时才写入。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There’s no bash, zsh or fish history file. bash and zsh usually write theirs when they exit."
+          }
+        }
+      }
+    },
+    "暂不支持这台主机的历史命令": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This host’s history can’t be read yet"
+          }
+        }
+      }
+    },
+    "只支持 bash、zsh 和 fish。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only bash, zsh and fish are supported."
+          }
+        }
+      }
+    },
+    "连接后这里显示主机上的 tmux 会话。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once it is, the host’s tmux sessions show here."
+          }
+        }
+      }
+    },
+    "暂不支持这台主机上的 tmux": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tmux on this host isn’t supported yet"
+          }
+        }
+      }
+    },
+    "这台主机没有使用 systemd": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This host doesn’t use systemd"
+          }
+        }
+      }
+    },
+    "目前只支持使用 systemd 的 Linux 主机。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only Linux hosts with systemd are supported."
+          }
+        }
+      }
+    },
+    "连接后这里显示主机的系统服务。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once it is, the host’s services show here."
+          }
+        }
+      }
+    },
+    "暂不支持管理 %@ 的服务": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Services on %@ can’t be managed yet"
+          }
+        }
+      }
+    },
+    "暂不支持管理这台主机的服务": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This host’s services can’t be managed yet"
+          }
+        }
+      }
+    },
+    "%lld 个失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld failed"
+          }
+        }
+      }
+    },
+    "AI 助手有 %lld 个操作等你确认": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The AI assistant has %lld action waiting for you"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The AI assistant has %lld actions waiting for you"
                 }
               }
             }
