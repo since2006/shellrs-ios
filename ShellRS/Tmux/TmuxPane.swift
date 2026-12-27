@@ -1,14 +1,13 @@
 import ShellRSCore
 import SwiftUI
 
-/// tmux beside a terminal or under it, as the desktop's right sidebar has
-/// it: the host's sessions, a tap taking the terminal into one. Under the
-/// terminal it goes then, for the session to have the screen.
+/// tmux of a terminal, as the desktop's right sidebar has it: the host's
+/// sessions, a tap taking the terminal into one.
 struct TmuxPane: View {
     @Bindable var tmux: TmuxModel
     let session: TerminalSession
-    let place: ToolPlace
-    let close: () -> Void
+    /// A tap left a command on the terminal's line, or took it into a session.
+    let typed: () -> Void
     @State private var naming: Naming?
     @State private var asked: Asked?
 
@@ -20,23 +19,24 @@ struct TmuxPane: View {
 
     var body: some View {
         let connected = session.state == .connected
-        ToolPage(title: SideTool.tmux.title, subtitle: tmux.read.map(Self.heading), notice: $tmux.notice, close: close) {
+        ToolPage(title: SideTool.tmux.title, subtitle: tmux.read.map(Self.heading), notice: $tmux.notice) {
             Button("退出当前会话", systemImage: "rectangle.portrait.and.arrow.right", action: tmux.detach)
                 .disabled(!connected || tmux.read?.client == nil)
             Button("新建 tmux 会话", systemImage: "plus") { naming = Naming(session: nil) }
                 .disabled(!connected || tmux.read == nil)
             RefreshButton(reading: tmux.reading) { tmux.refresh() }
         } content: {
-            ToolContent(read: tmux.read, unread: tmux.unread, icon: SideTool.tmux.icon, words: Self.words) { read in
+            ToolContent(read: tmux.read, unread: tmux.unread, icon: SideTool.tmux.symbol, words: Self.words) { read in
                 if read.sessions.isEmpty {
                     ContentUnavailableView {
-                        Label("没有 tmux 会话", systemImage: SideTool.tmux.icon)
+                        Label("没有 tmux 会话", systemImage: SideTool.tmux.symbol)
                     } description: {
                         Text("会话里的程序在手机断线后继续运行，重新连接后可以接着用。")
                     }
                 } else {
                     List(read.sessions, id: \.id) { each in
                         row(each, current: each.id == read.current)
+                            .listRowBackground(Palette.chrome)
                     }
                     .listStyle(.plain)
                 }
@@ -48,7 +48,7 @@ struct TmuxPane: View {
                 if let old = naming.session {
                     if name != old.name { tmux.rename(old, to: name) }
                 } else {
-                    tmux.start(name.isEmpty ? nil : name, entered: entered)
+                    tmux.start(name.isEmpty ? nil : name, entered: typed)
                 }
             }
             .presentationDetents([.medium, .large])
@@ -60,10 +60,6 @@ struct TmuxPane: View {
     /// The version, and whose sessions they are when not the login's.
     private static func heading(_ read: TmuxModel.Read) -> String {
         [read.version, read.user?.name].compactMap(\.self).joined(separator: " · ")
-    }
-
-    private func entered() {
-        if place == .docked { close() }
     }
 
     static func words(_ problem: ToolProblem) -> String {
@@ -80,7 +76,7 @@ struct TmuxPane: View {
     private func row(_ each: TmuxSession, current: Bool) -> some View {
         HStack(spacing: 8) {
             Button {
-                tmux.attach(each, entered: entered)
+                tmux.attach(each, entered: typed)
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
@@ -126,7 +122,7 @@ struct TmuxPane: View {
                 String(localized: "tmux.attach", defaultValue: "连接"),
                 systemImage: "rectangle.portrait.and.arrow.forward"
             ) {
-                tmux.attach(each, entered: entered)
+                tmux.attach(each, entered: typed)
             }
         }
         Button("重命名", systemImage: "pencil") { naming = Naming(session: each) }

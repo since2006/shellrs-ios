@@ -13,14 +13,16 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
     let view: TerminalView
     private var lastReportedSize: TerminalSize?
     private var restoreInput = false
+    /// Another terminal shown in its place took the keys over: it does not
+    /// take them back as it is shown again.
+    private var gaveInput = false
     private var focusAllowed = true
-    /// A tool docked under the terminal has the room of the on-screen
-    /// keyboard, until the terminal is tapped to type into.
+    /// The tools' panel has the room of the on-screen keyboard, until the
+    /// terminal is tapped to type into.
     private var yieldsKeyboard = false
-    /// Whether typing brings up the on-screen keyboard, or only the row of
-    /// keys over an attached one: as last seen.
-    private var typesOnScreen: Bool?
-    /// The terminal was tapped, to type into in the docked tool's place.
+    /// What the keys over the keyboard go by.
+    let keys = TerminalKeys()
+    /// The terminal was tapped, to type into in the panel's place.
     var onKeyboardWanted: () -> Void = {}
     /// Bytes the user typed or pasted.
     var onInput: (Data) -> Void = { _ in }
@@ -35,7 +37,7 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
     var fontSize: Double {
         didSet {
             if fontSize != oldValue {
-                view.font = Self.font(fontSize)
+                setFonts()
             }
         }
     }
@@ -46,12 +48,16 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
             frame: CGRect(x: 0, y: 0, width: 320, height: 480), font: Self.font(fontSize))
         self.view = view
         super.init()
+        // Watching from here on: the first time it comes up counts too.
+        _ = Keyboard.shared
+        setFonts()
+        // The app's own row of keys is `KeyBar`.
+        view.inputAccessoryView = nil
         view.geometryChanged = { [weak self] in self?.reportSize() }
         view.terminalDelegate = self
-        view.nativeBackgroundColor = .black
-        view.nativeForegroundColor = UIColor(white: 0.9, alpha: 1)
+        Self.color(view)
         view.keyboardDismissMode = .interactive
-        view.keyboardButtonPressed = { [weak self] in self?.dismissInput() }
+        view.focusChanged = { [weak self] in self?.keys.focused = $0 }
         view.refusesKeys = { [weak self] in self?.keepsKeyboardDown == true }
         // Beside SwiftTerm's own, which takes the keys: refused those.
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
@@ -59,8 +65,7 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         tap.delegate = self
         view.addGestureRecognizer(tap)
         NotificationCenter.default.addObserver(
-            self, selector: #selector(keyboardChanged), name: UIResponder.keyboardWillChangeFrameNotification,
-            object: nil)
+            self, selector: #selector(ctrlLetGo), name: .terminalViewControlModifierReset, object: view)
     }
 
     /// The size the terminal has now.
@@ -102,8 +107,17 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
 
     func detach(from host: UIView) {
         guard view.superview === host else { return }
-        restoreInput = restoreInput || view.isFirstResponder
+        restoreInput = !gaveInput && (restoreInput || view.isFirstResponder)
+        gaveInput = false
         view.removeFromSuperview()
+    }
+
+    /// Shown in this one's place, `next` is typed into straight away if this
+    /// one was: the keyboard stays up from one to the other.
+    func giveInput(to next: TerminalSurface) {
+        next.restoreInput = restoreInput || view.isFirstResponder
+        restoreInput = false
+        gaveInput = true
     }
 
     func attachedToWindow() {
@@ -125,6 +139,11 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
             restoreInput = true
             _ = view.resignFirstResponder()
         }
+    }
+
+    /// What was copied, as typed: whole, where the program takes a paste so.
+    func paste() {
+        view.paste(nil)
     }
 
     /// Shows what the server sent.
@@ -204,27 +223,14 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         return nil
     }
 
-    /// Whether a tool docked under the terminal keeps the on-screen keyboard
-    /// away; one attached takes no room.
+    /// Whether the panel keeps the on-screen keyboard away; one attached
+    /// takes no room.
     private var keepsKeyboardDown: Bool {
-        yieldsKeyboard && (typesOnScreen ?? (GCKeyboard.coalesced == nil))
+        yieldsKeyboard && Keyboard.shared.typesOnScreen
     }
 
-    @objc private func keyboardChanged(_ notification: Notification) {
-        guard let end = notification.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
-            let screen = view.window?.screen
-        else {
-            return
-        }
-        let height = screen.bounds.intersection(end).height
-        // Put away, it says nothing of what comes up next.
-        if height > 0 {
-            typesOnScreen = height > 120
-        }
-    }
-
-    /// A tap on the terminal with a tool docked under it: the tool goes, and
-    /// the keyboard comes in its place.
+    /// A tap on the terminal over its panel: the panel goes, and the keyboard
+    /// comes in its place.
     @objc private func tapped() {
         guard keepsKeyboardDown else { return }
         yieldsKeyboard = false
@@ -240,9 +246,13 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         }
     }
 
-    /// Takes the keys; not from a tool docked under it unless the user
-    /// `asked`.
+    /// Takes the keys; not from the panel under it unless the user `asked`.
     func focus(asked: Bool = false) {
+        if asked, !focusAllowed {
+            // As what is in front of it goes.
+            restoreInput = true
+            return
+        }
         guard focusAllowed, view.window != nil else { return }
         if asked, keepsKeyboardDown {
             tapped()
@@ -258,24 +268,47 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         _ = view.resignFirstResponder()
     }
 
-    /// SwiftTerm's function keys (F1–F10, Home, PgUp and the like) in place
-    /// of the keyboard, or the keyboard again: the bar's 更多 menu has them,
-    /// since the keyboard button over the keyboard hides it.
-    func toggleFunctionKeys() {
-        guard focusAllowed, let terminal = view as? ResizingTerminalView,
-            let accessory = view.inputAccessoryView, accessory.responds(to: Self.toggleKeys)
-        else {
+    // MARK: The keys over the keyboard
+
+    /// Sends `key`; ctrl is held for the next one, or let go.
+    func press(_ key: TerminalKey) {
+        if key == .ctrl {
+            keys.ctrl.toggle()
+            view.controlModifier = keys.ctrl
             return
         }
-        terminal.functionKeysAsked = true
-        // Its sender is not used; a button all the same, as Swift expects one.
-        accessory.perform(Self.toggleKeys, with: UIButton())
-        terminal.functionKeysAsked = false
-        focus(asked: true)
+        let ctrl = keys.ctrl
+        view.controlModifier = false
+        switch key {
+        case .ctrl: break
+        case .typed(let text): view.insertText(text)
+        case .esc: view.send(EscapeSequences.cmdEsc)
+        case .tab: view.send(EscapeSequences.cmdTab)
+        case .up: ctrl ? view.send(txt: "\u{1b}[1;5A") : view.sendKeyUp()
+        case .down: ctrl ? view.send(txt: "\u{1b}[1;5B") : view.sendKeyDown()
+        case .right: ctrl ? view.send(txt: "\u{1b}[1;5C") : view.sendKeyRight()
+        case .left: ctrl ? view.send(txt: "\u{1b}[1;5D") : view.sendKeyLeft()
+        case .function(let number): view.send(Self.function(number, ctrl: ctrl))
+        }
     }
 
-    /// SwiftTerm's own: what its keyboard button does.
-    private static let toggleKeys = NSSelectorFromString("toggleInputKeyboard:")
+    /// What F`number` sends, as xterm does: with ctrl, that as its modifier.
+    private static func function(_ number: Int, ctrl: Bool) -> [UInt8] {
+        let plain = EscapeSequences.cmdF[number - 1]
+        guard ctrl, let last = plain.last else {
+            return plain
+        }
+        // F1 to F4 have no number of their own, the rest end in ~.
+        return number <= 4
+            ? Array("\u{1b}[1;5".utf8) + [last] : plain.dropLast() + Array(";5".utf8) + [last]
+    }
+
+    /// SwiftTerm let ctrl go, once a key typed took it.
+    @objc private func ctrlLetGo() {
+        if keys.ctrl {
+            keys.ctrl = false
+        }
+    }
 
     /// Takes the keys if a keyboard is attached, once the view is in the
     /// window: shown, the terminal is typed into straight away. Without a
@@ -290,8 +323,56 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         }
     }
 
-    private static func font(_ size: Double) -> UIFont {
-        UIFont.monospacedSystemFont(ofSize: size, weight: .regular)
+    // MARK: Looks
+
+    private func setFonts() {
+        view.setFonts(
+            normal: Self.font(fontSize), bold: Self.font(fontSize, bold: true),
+            italic: Self.font(fontSize, italic: true),
+            boldItalic: Self.font(fontSize, bold: true, italic: true))
+    }
+
+    /// JetBrains Mono, a cell a character: it joins some, as -> and !=, unless
+    /// told not to. It comes without an italic: the upright one leans.
+    private static func font(_ size: Double, bold: Bool = false, italic: Bool = false) -> UIFont {
+        let off = ["calt", "liga"].map {
+            [kCTFontOpenTypeFeatureTag: $0 as CFString, kCTFontOpenTypeFeatureValue: 0 as CFNumber]
+                as CFDictionary
+        }
+        var descriptor = UIFontDescriptor(fontAttributes: [
+            .name: MonoFont.names[bold ? 2 : 0],
+            UIFontDescriptor.AttributeName(rawValue: kCTFontFeatureSettingsAttribute as String): off,
+        ])
+        if italic {
+            descriptor = descriptor.withMatrix(CGAffineTransform(a: 1, b: 0, c: 0.2, d: 1, tx: 0, ty: 0))
+        }
+        return UIFont(descriptor: descriptor, size: size)
+    }
+
+    /// The desktop's default theme, ShellRS Dark, with the logo's cursor;
+    /// dark whatever the system's appearance.
+    private static func color(_ view: TerminalView) {
+        let dark = UITraitCollection(userInterfaceStyle: .dark)
+        func color(_ color: SwiftUI.Color) -> UIColor {
+            UIColor(color).resolvedColor(with: dark)
+        }
+        view.installColors(
+            [
+                Palette.ansi0, Palette.ansi1, Palette.ansi2, Palette.ansi3, Palette.ansi4,
+                Palette.ansi5, Palette.ansi6, Palette.ansi7, Palette.ansi8, Palette.ansi9,
+                Palette.ansi10, Palette.ansi11, Palette.ansi12, Palette.ansi13, Palette.ansi14,
+                Palette.ansi15,
+            ].map {
+                var (red, green, blue): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+                color($0).getRed(&red, green: &green, blue: &blue, alpha: nil)
+                return Color(
+                    red8: UInt16((red * 255).rounded()), green8: UInt16((green * 255).rounded()),
+                    blue8: UInt16((blue * 255).rounded()))
+            })
+        view.nativeBackgroundColor = color(Palette.termBg)
+        view.nativeForegroundColor = color(Palette.termText)
+        view.caretColor = color(Palette.accent)
+        view.caretTextColor = color(Palette.onAccent)
     }
 
     // MARK: TerminalViewDelegate
@@ -358,31 +439,19 @@ private final class ResizingTerminalView: TerminalView {
     /// Whether the terminal leaves the keys alone: UIKit gives them back to
     /// it by itself, as a menu of the bar closes.
     var refusesKeys: () -> Bool = { false }
-    /// The keyboard button over the keyboard (keyboard.chevron.compact.down,
-    /// the symbol for hiding the keyboard) was tapped.
-    var keyboardButtonPressed: () -> Void = {}
-    /// The menu, not that button, swaps the keyboard and the function keys.
-    var functionKeysAsked = false
-    /// The input view as last loaded: SwiftTerm's button changes it and
-    /// then reloads, nothing else of SwiftTerm's reloads.
-    private var inputLoaded: UIView?
-
-    /// SwiftTerm's keyboard button swaps the keyboard for its function keys;
-    /// here it hides the keyboard, as its symbol says and as the user
-    /// expects of it. The function keys come from the menu instead.
-    override func reloadInputViews() {
-        guard inputView !== inputLoaded, !functionKeysAsked else {
-            inputLoaded = inputView
-            super.reloadInputViews()
-            return
-        }
-        inputView = nil
-        inputLoaded = nil
-        keyboardButtonPressed()
-    }
+    /// It takes the keys, or no longer does.
+    var focusChanged: (Bool) -> Void = { _ in }
 
     override func becomeFirstResponder() -> Bool {
-        !refusesKeys() && super.becomeFirstResponder()
+        guard !refusesKeys(), super.becomeFirstResponder() else { return false }
+        focusChanged(true)
+        return true
+    }
+
+    override func resignFirstResponder() -> Bool {
+        guard super.resignFirstResponder() else { return false }
+        focusChanged(false)
+        return true
     }
 
     override func layoutSubviews() {
@@ -433,15 +502,15 @@ struct TerminalSurfaceView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> TerminalSurfaceHost {
         surface.onKeyboardWanted = { [weak model] in
-            guard let model, model.sideToolDocked else { return }
+            guard let model, model.sideToolInPanel else { return }
             model.sideTool = nil
         }
-        surface.setYieldsKeyboard(model.sideToolDocked)
+        surface.setYieldsKeyboard(model.sideToolInPanel)
         return TerminalSurfaceHost(surface: surface, allowsFocus: model.terminalInputAllowed)
     }
 
     func updateUIView(_ view: TerminalSurfaceHost, context: Context) {
-        surface.setYieldsKeyboard(model.sideToolDocked)
+        surface.setYieldsKeyboard(model.sideToolInPanel)
         view.allowsFocus = model.terminalInputAllowed
         if surface.view.superview === view { surface.setFocusAllowed(view.allowsFocus) }
     }

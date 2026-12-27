@@ -8,7 +8,6 @@ import UIKit
 struct DockerPane: View {
     @Bindable var docker: DockerModel
     let session: TerminalSession
-    let close: () -> Void
     @State private var opened: Opened?
     @State private var asked: Asked?
 
@@ -27,12 +26,12 @@ struct DockerPane: View {
     var body: some View {
         ToolPage(
             title: SideTool.docker.title, subtitle: docker.summary,
-            notice: opened == nil ? $docker.notice : .constant(nil), close: close
+            notice: opened == nil ? $docker.notice : .constant(nil)
         ) {
             RefreshButton(reading: docker.reading, action: docker.refresh)
         } content: {
             ToolContent(
-                read: docker.read, unread: docker.unread, icon: SideTool.docker.icon, words: Self.words
+                read: docker.read, unread: docker.unread, icon: SideTool.docker.symbol, words: Self.words
             ) { read in
                 ToolTabs(tabs: DockerTab.allCases, selection: $docker.tab) {
                     "\(Self.label($0)) \(docker.count($0))"
@@ -53,28 +52,31 @@ struct DockerPane: View {
 
     private func list(_ read: DockerModel.Read) -> some View {
         List {
-            if docker.count(docker.tab) == 0 {
-                ToolNote(text: Self.empty(docker.tab))
-            }
-            switch docker.tab {
-            case .containers:
-                ForEach(read.projects, id: \.name) { project in
-                    self.project(project)
-                    if docker.isUnfolded(project) {
-                        ForEach(project.containers, id: \.id) { container($0).padding(.leading, 24) }
-                    }
+            Group {
+                if docker.count(docker.tab) == 0 {
+                    ToolNote(text: Self.empty(docker.tab))
                 }
-                if !read.standalone.isEmpty {
-                    Section {
-                        ForEach(read.standalone, id: \.id) { container($0) }
-                    } header: {
-                        ToolHeading(title: String(localized: "独立容器"))
+                switch docker.tab {
+                case .containers:
+                    ForEach(read.projects, id: \.name) { project in
+                        self.project(project)
+                        if docker.isUnfolded(project) {
+                            ForEach(project.containers, id: \.id) { container($0).padding(.leading, 24) }
+                        }
                     }
+                    if !read.standalone.isEmpty {
+                        Section {
+                            ForEach(read.standalone, id: \.id) { container($0) }
+                        } header: {
+                            ToolHeading(title: String(localized: "独立容器"))
+                        }
+                    }
+                case .volumes: ForEach(read.volumes, id: \.id) { item($0) }
+                case .images: ForEach(read.images, id: \.id) { item($0) }
+                case .networks: ForEach(read.networks, id: \.id) { item($0) }
                 }
-            case .volumes: ForEach(read.volumes, id: \.id) { item($0) }
-            case .images: ForEach(read.images, id: \.id) { item($0) }
-            case .networks: ForEach(read.networks, id: \.id) { item($0) }
             }
+            .listRowBackground(Palette.chrome)
         }
         .listStyle(.plain)
         // Another tab is another list, from its top.

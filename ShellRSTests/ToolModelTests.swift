@@ -11,16 +11,19 @@ import Testing
 // A `World` and its closures hold each other on purpose: a reading may still
 // be on its way as the test ends.
 
-/// The row of tools over the sidebar beside a terminal.
+/// The row of tools at the top of a terminal's.
 @MainActor
 struct ToolStripTests {
     @Test func everyToolIsInSightOrTheEdgeSaysThereAreMore() {
-        #expect(ToolStrip.iconWidth(room: 312, count: 4) == 44)
-        #expect(ToolStrip.iconWidth(room: 312, count: 9) < 35)
+        // A phone's panel has all eleven in sight.
+        #expect(ToolStrip.iconWidth(room: 374, count: 11) == 34)
+        // The sidebar beside a terminal, 320 wide.
+        #expect(ToolStrip.iconWidth(room: 304, count: 4) == 56)
+        #expect(ToolStrip.iconWidth(room: 304, count: 8) == 38)
         for count in 10...12 {
-            let width = ToolStrip.iconWidth(room: 312, count: count)
+            let width = ToolStrip.iconWidth(room: 304, count: count)
             #expect(width >= 44)
-            #expect(abs((312 / width).truncatingRemainder(dividingBy: 1) - 0.5) < 0.01, "half of one at the edge")
+            #expect(abs((304 / width).truncatingRemainder(dividingBy: 1) - 0.5) < 0.01, "half of one at the edge")
         }
     }
 }

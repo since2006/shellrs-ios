@@ -8,7 +8,6 @@ import UIKit
 struct ServicesPane: View {
     @Bindable var services: ServicesModel
     let session: TerminalSession
-    let close: () -> Void
     @State private var searching = false
     @State private var opened: Opened?
     @State private var asked: Asked?
@@ -22,7 +21,7 @@ struct ServicesPane: View {
         ToolPage(
             title: SideTool.services.title, subtitle: services.summary,
             subtitleColor: services.degraded ? .orange : .secondary,
-            notice: opened == nil ? $services.notice : .constant(nil), close: close
+            notice: opened == nil ? $services.notice : .constant(nil)
         ) {
             if services.read != nil {
                 SearchButton(searching: $searching, query: $services.query)
@@ -30,7 +29,7 @@ struct ServicesPane: View {
             RefreshButton(reading: services.reading, action: services.refresh)
         } content: {
             ToolContent(
-                read: services.read, unread: services.unread, icon: SideTool.services.icon, words: Self.words
+                read: services.read, unread: services.unread, icon: SideTool.services.symbol, words: Self.words
             ) { _ in
                 if searching {
                     ToolSearchField(prompt: String(localized: "搜索服务名称或描述"), query: $services.query)
@@ -50,19 +49,22 @@ struct ServicesPane: View {
     private var list: some View {
         let shown = services.shown
         return List {
-            if shown.isEmpty {
-                ToolNote(
-                    text: services.query.isEmpty ? String(localized: "没有服务") : String(localized: "没有符合条件的服务"))
-            }
-            ForEach(shown) { group in
-                Section {
-                    ForEach(group.services, id: \.name) { row($0) }
-                } header: {
-                    ToolHeading(
-                        title: group.custom ? String(localized: "自定义服务") : String(localized: "系统服务"),
-                        count: group.services.count)
+            Group {
+                if shown.isEmpty {
+                    ToolNote(
+                        text: services.query.isEmpty ? String(localized: "没有服务") : String(localized: "没有符合条件的服务"))
+                }
+                ForEach(shown) { group in
+                    Section {
+                        ForEach(group.services, id: \.name) { row($0) }
+                    } header: {
+                        ToolHeading(
+                            title: group.custom ? String(localized: "自定义服务") : String(localized: "系统服务"),
+                            count: group.services.count)
+                    }
                 }
             }
+            .listRowBackground(Palette.chrome)
         }
         .listStyle(.plain)
         // Another tab is another list, from its top.

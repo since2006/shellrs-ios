@@ -22,7 +22,7 @@ struct SideToolsSettingsView: View {
                                     .foregroundStyle(.secondary)
                             }
                         } icon: {
-                            Image(systemName: tool.icon)
+                            LucideIcon(tool.icon)
                         }
                     }
                 }

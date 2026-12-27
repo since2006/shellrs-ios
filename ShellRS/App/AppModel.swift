@@ -50,7 +50,11 @@ final class AppModel {
     var shownSession: TerminalSession? {
         didSet {
             if shownSession !== oldValue {
-                oldValue?.surface.dismissInput()
+                if let shownSession, let oldValue, terminalPresented {
+                    oldValue.surface.giveInput(to: shownSession.surface)
+                } else {
+                    oldValue?.surface.dismissInput()
+                }
                 terminalPresented = shownSession != nil
                 // A wide window shows it on its terminals' page.
                 if isWide, shownSession != nil {
@@ -79,7 +83,8 @@ final class AppModel {
     /// the top.
     private(set) var tabAgain = 0
     /// The tool that shows with the terminal shown: beside it on a wide
-    /// window as the desktop's right sidebar, under or over it otherwise.
+    /// window as the desktop's right sidebar, else in the panel drawn up from
+    /// under it.
     /// Kept by host as the desktop keeps its right sidebar: a terminal shown
     /// shows what its host's showed, and a host never shown one shows none.
     var sideTool: SideTool? {
@@ -102,7 +107,7 @@ final class AppModel {
             }
         }
     }
-    /// The tool each host showed last, for the right sidebar to open on again.
+    /// The tool each host showed last, for the tools to open on again.
     @ObservationIgnored private var lastSideTools: [UInt64: SideTool] = [:]
 
     /// 设置 › 侧栏功能: the tools' order, by `SideTool.key`; empty for the
@@ -170,13 +175,13 @@ final class AppModel {
         hiddenTools = SideTool.hiddenAtFirst
     }
 
-    /// Whether the files of the terminal shown are shown beside or over it.
+    /// Whether the files of the terminal shown are shown with it.
     var showsFiles: Bool {
         get { sideTool == .files }
         set { show(.files, newValue) }
     }
 
-    /// Whether AI 助手 is shown beside or over the terminal shown.
+    /// Whether AI 助手 is shown with the terminal shown.
     var showsAssistant: Bool {
         get { sideTool == .assistant }
         set { show(.assistant, newValue) }
@@ -190,23 +195,16 @@ final class AppModel {
         }
     }
 
-    /// One stable sheet host outside both layout branches. Authentication can wait
-    /// behind an editor, but a fold never answers or cancels its prompt.
-    var presentedSheet: AppSheet? {
-        if let sheet { return sheet }
-        if let session = shownSession, terminalPresented,
-            let prompt = session.prompt
-        {
-            return .login(session, prompt)
-        }
-        return nil
+    /// The terminal in sight whose login asks something. It is asked over the
+    /// window, outside both layout branches: a fold never answers or cancels it,
+    /// and it can wait behind an editor.
+    var sessionAsking: TerminalSession? {
+        guard terminalPresented, let shownSession, shownSession.prompt != nil else { return nil }
+        return shownSession
     }
 
-    func dismissSheet() {
-        // Authentication has explicit buttons and disallows interactive dismissal.
-        // A system presentation update must never be treated as a user cancellation.
-        sheet = nil
-    }
+    /// The host 状态 reads whose login the user is answering.
+    var monitorAnswered: HostMonitor?
 
     func updateLayout(_ layout: AppLayout) {
         let wasWide = isWide
@@ -233,9 +231,15 @@ final class AppModel {
         }
     }
 
-    /// Shows `session` in the place of the list, as a tap on it does.
+    /// Shows `session` in the place of the list, as a tap on it does. Gone to
+    /// from another terminal with its tools drawn up, they stay on the same one,
+    /// of this one's host.
     func show(_ session: TerminalSession) {
+        let tool = sideToolInPanel ? sideTool : nil
         shownSession = session
+        if let tool {
+            sideTool = tool
+        }
         terminalsForward()
     }
 
@@ -271,8 +275,8 @@ final class AppModel {
         }
     }
 
-    /// Whether a wide window has room for a tool beside the terminal: its
-    /// bar has 侧栏 then, else a narrow window's 工具 menu.
+    /// Whether a wide window has room for a tool beside the terminal, which
+    /// the button in its bar shows then; else in the panel under it.
     var sideToolsFitBeside: Bool {
         layout.fitsFilesBesideTerminal
     }
@@ -282,11 +286,14 @@ final class AppModel {
         toolInSight.map { layout.fitsBesideTerminal(pane: $0.width) } ?? false
     }
 
-    /// Whether the tool shown is under the terminal, as on an iPhone: no
-    /// room beside it, and one of those that dock.
-    var sideToolDocked: Bool {
-        toolInSight.map { $0.docked && !layout.fitsBesideTerminal(pane: $0.width) } ?? false
+    /// Whether the tool shown is in the panel drawn up from under the
+    /// terminal, as on an iPhone: no room beside it.
+    var sideToolInPanel: Bool {
+        toolInSight != nil && !sideToolBeside
     }
+
+    /// Whether that panel leaves nothing of the terminal in sight.
+    var panelIsFull = false
 
     /// Whether the terminal chosen is in sight: over a narrow window's
     /// tabs, or on a wide window's terminals' page.
@@ -294,18 +301,12 @@ final class AppModel {
         shownSession != nil && terminalPresented && (!isWide || tab == .terminals)
     }
 
-    /// Whether the tool beside the terminal takes the whole window: the two
-    /// do not fit side by side, and it does not dock.
-    var sideToolCoversTerminal: Bool {
-        toolInSight.map { !$0.docked && !layout.fitsBesideTerminal(pane: $0.width) } ?? false
-    }
-
-    var filesCoverTerminal: Bool {
-        showsFiles && sideToolCoversTerminal
-    }
-
+    /// Not while something else is in front: a keyboard attached would type
+    /// into it unseen.
     var terminalInputAllowed: Bool {
-        guard presentedSheet == nil, !sideToolCoversTerminal else { return false }
+        guard sheet == nil, sessionAsking == nil, !(sideToolInPanel && panelIsFull) else {
+            return false
+        }
         if showsFiles, let files = shownSession?.files {
             let folder = files.folderState(for: files.path.last ?? "/")
             if folder.naming != nil || folder.importing || !folder.deleting.isEmpty
@@ -466,7 +467,7 @@ final class AppModel {
     /// Whether a command may show the host list or the settings now: not
     /// under the terminal over a narrow window, nor behind a sheet.
     var canPresent: Bool {
-        presentedSheet == nil && (isWide || !terminalPresented)
+        sheet == nil && sessionAsking == nil && (isWide || !terminalPresented)
     }
 
     /// Shows the host list, and has it do `request`: ⌘N, ⌘⇧N, ⌘K.
@@ -499,19 +500,18 @@ final class AppModel {
         }
     }
 
-    /// The terminal bar's 工具 menu and the sidebar's icons: `tool` shown, or
-    /// put away if it is the one shown.
-    func pick(_ tool: SideTool) {
-        if terminalShown {
-            show(tool, sideTool != tool)
+    /// 连接其他主机: the hosts, out from under a narrow window's terminal.
+    func showHosts() {
+        if !isWide {
+            hideTerminal()
         }
+        tab = .hosts
     }
 
-    /// The terminal bar's 侧栏 and ⌘⌥B: the right sidebar of the terminal
-    /// shown on a wide window put away, or shown on the tool its host showed
-    /// last, else the first offered.
-    func toggleRightSidebar() {
-        guard isWide, terminalShown else {
+    /// The terminal bar's 工具 and ⌘⌥B: the tools of the terminal shown put
+    /// away, or shown on the one its host showed last, else the first offered.
+    func toggleSideTools() {
+        guard terminalShown else {
             return
         }
         if sideTool != nil {
@@ -622,7 +622,6 @@ final class AppModel {
     }
 
     private func end(_ session: TerminalSession) {
-        if case .login(let owner, _) = sheet, owner === session { sheet = nil }
         if let files = session.files {
             switch sheet {
             case .transfers(let owner), .downloads(let owner), .file(let owner, _):

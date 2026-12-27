@@ -1,94 +1,58 @@
 import ShellRSCore
 import SwiftUI
 
-/// A wide window's terminals' page, as a narrow window's tab: the
-/// terminals open, a tap on one showing it in their place until 收起; the
-/// hosts connected lately while none is open, the page it opens on.
+/// A wide window's terminals' page: the terminals open and the hosts
+/// connected lately, or the terminal chosen in their place until 收起.
 struct TerminalWorkspace: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        DockingTools {
-            NavigationStack {
-                if model.terminalShown, let session = model.shownSession {
-                    TerminalPane(session: session)
-                        // Down past the home indicator, but not under the
-                        // sidebar, which floats over the detail's edge.
-                        .background(Color.black.ignoresSafeArea(edges: .bottom))
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("收起", systemImage: "chevron.down") {
-                                    model.hideTerminal()
-                                }
-                            }
-                            ToolbarItem(placement: .principal) {
-                                TerminalTitle(session: session)
-                            }
-                            ToolbarItem(placement: .primaryAction) {
-                                ToolsButton(session: session)
-                            }
-                            ToolbarItem(placement: .primaryAction) {
-                                TerminalMenu(session: session)
-                            }
-                        }
-                        // Shown, it takes the keys, to type in straight away.
-                        .onChange(of: session.id, initial: true) {
-                            model.shownSession?.surface.focusForKeyboard()
-                        }
-                } else if model.sessions.isEmpty {
-                    StartView()
-                        .navigationTitle("终端")
-                } else {
-                    SessionList()
+        if model.terminalShown, let session = model.shownSession {
+            TerminalScreen(session: session)
+                // Over it under the status bar, the strip the sidebar and the
+                // tools beside it go on in.
+                .background {
+                    (scheme == .dark ? Palette.bg : Palette.chrome).ignoresSafeArea(edges: .top)
                 }
-            }
+        } else {
+            SessionsPage()
         }
     }
 }
 
-/// A tool of a terminal: its page, under the row of them all where it is
-/// beside the terminal.
+/// A tool of a terminal: its page. `typed` once a tap in it left something on
+/// the terminal's line.
 struct SideToolPane: View {
     let tool: SideTool
     let session: TerminalSession
-    let place: ToolPlace
+    var typed: () -> Void = {}
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(spacing: 0) {
-            if place == .beside {
-                ToolStrip(tools: model.sideToolsShown, shown: tool, session: session) {
-                    model.sideTool = $0
-                }
-            }
-            page
-                // Another terminal's is another host's: opened afresh, not
-                // this one updated.
-                .id(session.id)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-
-    private func close() {
-        model.sideTool = nil
+        page
+            // Another terminal's is another host's: opened afresh, not this one
+            // updated.
+            .id(session.id)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
     private var page: some View {
         switch tool {
-        case .snippets: SnippetsPane(session: session, close: close)
-        case .history: HistoryPane(history: session.openHistory(store: model.hosts.store), session: session, close: close)
+        case .snippets: SnippetsPane(session: session, typed: typed)
+        case .history:
+            HistoryPane(
+                history: session.openHistory(store: model.hosts.store), session: session, typed: typed)
         case .files: FilesPane(session: session)
         case .assistant: AssistantPane(session: session)
-        case .tmux: TmuxPane(tmux: session.openTmux(), session: session, place: place, close: close)
-        case .docker: DockerPane(docker: session.openDocker(), session: session, close: close)
-        case .services: ServicesPane(services: session.openServices(), session: session, close: close)
-        case .processes: ProcessesPane(processes: session.openProcesses(), session: session, close: close)
-        case .connections:
-            ConnectionsPane(connections: session.openConnections(), session: session, close: close)
-        case .monitor: MonitorPane(monitor: session.openMonitor(), session: session, close: close)
-        case .gpu: GpuPane(gpu: session.openGpu(), session: session, close: close)
+        case .tmux: TmuxPane(tmux: session.openTmux(), session: session, typed: typed)
+        case .docker: DockerPane(docker: session.openDocker(), session: session)
+        case .services: ServicesPane(services: session.openServices(), session: session)
+        case .processes: ProcessesPane(processes: session.openProcesses(), session: session)
+        case .connections: ConnectionsPane(connections: session.openConnections(), session: session)
+        case .monitor: MonitorPane(monitor: session.openMonitor(), session: session)
+        case .gpu: GpuPane(gpu: session.openGpu(), session: session)
         }
     }
 }

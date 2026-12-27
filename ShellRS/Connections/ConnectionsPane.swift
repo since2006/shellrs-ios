@@ -7,12 +7,11 @@ import SwiftUI
 struct ConnectionsPane: View {
     @Bindable var connections: ConnectionsModel
     let session: TerminalSession
-    let close: () -> Void
     @State private var searching = false
 
     var body: some View {
         ToolPage(
-            title: SideTool.connections.title, subtitle: connections.summary, notice: .constant(nil), close: close
+            title: SideTool.connections.title, subtitle: connections.summary, notice: .constant(nil)
         ) {
             if connections.read != nil {
                 SearchButton(searching: $searching, query: $connections.query)
@@ -20,7 +19,7 @@ struct ConnectionsPane: View {
             RefreshButton(reading: connections.reading, action: connections.refresh)
         } content: {
             ToolContent(
-                read: connections.read, unread: connections.unread, icon: SideTool.connections.icon,
+                read: connections.read, unread: connections.unread, icon: SideTool.connections.symbol,
                 words: Self.words
             ) { read in
                 if searching {
@@ -78,13 +77,16 @@ struct ConnectionsPane: View {
 
     private func list(_ shown: [HostSocket]) -> some View {
         List {
-            if shown.isEmpty {
-                ToolNote(
-                    text: connections.filtered ? String(localized: "没有符合条件的连接") : String(localized: "没有网络连接"))
+            Group {
+                if shown.isEmpty {
+                    ToolNote(
+                        text: connections.filtered ? String(localized: "没有符合条件的连接") : String(localized: "没有网络连接"))
+                }
+                // The core lists a socket of one protocol, state and pair of
+                // addresses once.
+                ForEach(shown, id: \.id) { SocketRow(socket: $0) }
             }
-            // The core lists a socket of one protocol, state and pair of
-            // addresses once.
-            ForEach(shown, id: \.id) { SocketRow(socket: $0) }
+            .listRowBackground(Palette.chrome)
         }
         .listStyle(.plain)
         .id([AnyHashable(connections.protocols), AnyHashable(connections.states)])

@@ -1,37 +1,78 @@
 import SwiftUI
 import UIKit
 
-/// A tool's page, wherever it is: its bar, with what it is on under its
-/// name, what it does, and a way out; then what it shows, `notice` said
-/// over it for a moment.
+/// A tool's page: its bar, with what it is on under its name and what it
+/// does; then what it shows, `notice` said over it for a moment.
 struct ToolPage<Actions: View, Content: View>: View {
     let title: String
     var subtitle: String?
     /// The subtitle's colour, where it says something is not well.
-    var subtitleColor = Color.secondary
+    var subtitleColor = Palette.textMuted
     @Binding var notice: String?
-    let close: () -> Void
     @ViewBuilder let actions: () -> Actions
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            ToolBar(title: title, subtitle: subtitle, subtitleColor: subtitleColor, actions: actions)
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("关闭", systemImage: "xmark", action: close)
-                    }
-                    ToolbarItem(placement: .principal) {
-                        ToolTitle(title: title, subtitle: subtitle, color: subtitleColor)
-                    }
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        actions()
-                    }
-                }
-                .toolNotice($notice)
         }
+        // On the panel's or the sidebar's own.
+        .scrollContentBackground(.hidden)
+        .toolNotice($notice)
+    }
+}
+
+/// The first line of a tool: its name, a line about what it is on, and what
+/// it does.
+struct ToolBar<Actions: View>: View {
+    let title: String
+    var subtitle: String?
+    var subtitleColor = Palette.textMuted
+    @ViewBuilder let actions: () -> Actions
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(verbatim: title)
+                    .type(.panelTitle)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                if let subtitle, !subtitle.isEmpty {
+                    Text(verbatim: subtitle)
+                        .type(.dataSm, subtitleColor)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+            .padding(.vertical, Space.x4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 0) { actions() }
+                .labelStyle(.iconOnly)
+                .menuStyle(.button)
+                .buttonStyle(ToolButtonStyle())
+        }
+        .padding(.leading, Space.x20)
+        .padding(.trailing, Space.x8)
+        .frame(minHeight: Dimens.header)
+    }
+}
+
+private struct ToolButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 18))
+            .foregroundStyle(Palette.textSoft)
+            .frame(width: Dimens.touch, height: Dimens.touch)
+            .background(
+                configuration.isPressed ? Palette.selected : .clear,
+                in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+            )
+            .contentShape(Rectangle())
+            .opacity(enabled ? 1 : Opacity.disabled)
     }
 }
 
@@ -62,14 +103,13 @@ struct RefreshButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            if reading {
-                ProgressView()
-            } else {
-                Label("刷新", systemImage: "arrow.clockwise")
-            }
+        if reading {
+            ProgressView()
+                .controlSize(.small)
+                .frame(width: Dimens.touch, height: Dimens.touch)
+        } else {
+            IconAction(.refreshCw, String(localized: "刷新"), size: Dimens.icon, action: action)
         }
-        .disabled(reading)
     }
 }
 
@@ -80,11 +120,12 @@ struct SearchButton: View {
     @Binding var query: String
 
     var body: some View {
-        Button {
+        IconAction(
+            searching ? .x : .search,
+            searching ? String(localized: "关闭搜索") : String(localized: "搜索"), size: Dimens.icon
+        ) {
             searching.toggle()
             if !searching { query = "" }
-        } label: {
-            Label("搜索", systemImage: searching ? "magnifyingglass.circle.fill" : "magnifyingglass")
         }
     }
 }

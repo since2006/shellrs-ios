@@ -28,6 +28,7 @@ struct Sidebar: View {
                 Text(verbatim: "ShellRS")
                     .type(.panelTitle)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 IconAction(.panelLeftClose, String(localized: "收成图标栏"), size: Dimens.icon) {
                     model.expandSidebar(false)
@@ -67,6 +68,7 @@ struct Sidebar: View {
                     Text(tab.title)
                         .type(here ? .button : .body, color)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                     if here {
                         Cursor()
                     }

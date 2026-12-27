@@ -8,7 +8,6 @@ import UIKit
 struct ProcessesPane: View {
     @Bindable var processes: ProcessesModel
     let session: TerminalSession
-    let close: () -> Void
     @State private var searching = false
     @State private var opened: Opened?
 
@@ -20,7 +19,7 @@ struct ProcessesPane: View {
     var body: some View {
         ToolPage(
             title: SideTool.processes.title, subtitle: summary,
-            notice: opened == nil ? $processes.notice : .constant(nil), close: close
+            notice: opened == nil ? $processes.notice : .constant(nil)
         ) {
             if processes.read != nil {
                 SearchButton(searching: $searching, query: $processes.query)
@@ -28,7 +27,7 @@ struct ProcessesPane: View {
             RefreshButton(reading: processes.reading, action: processes.refresh)
         } content: {
             ToolContent(
-                read: processes.read, unread: processes.unread, icon: SideTool.processes.icon, words: Self.words
+                read: processes.read, unread: processes.unread, icon: SideTool.processes.symbol, words: Self.words
             ) { read in
                 if searching {
                     ToolSearchField(prompt: String(localized: "搜索进程名称、PID 或用户"), query: $processes.query)
@@ -54,30 +53,33 @@ struct ProcessesPane: View {
     private var list: some View {
         let shown = processes.shown
         return List {
-            Section {
-                if shown.isEmpty {
-                    ToolNote(
-                        text: processes.query.isEmpty
-                            ? String(localized: "没有进程") : String(localized: "没有符合条件的进程"))
-                }
-                ForEach(shown, id: \.pid) { process in
-                    Button {
-                        opened = processes.details(process.pid).map(Opened.init)
-                    } label: {
-                        ProcessRow(
-                            name: process.name,
-                            details: ["PID \(process.pid)", process.user ?? "—", Describe.processState(process.state)]
-                                .joined(separator: " · "),
-                            cpu: process.cpu, memory: process.memory, order: processes.order
-                        )
-                        .contentShape(Rectangle())
+            Group {
+                Section {
+                    if shown.isEmpty {
+                        ToolNote(
+                            text: processes.query.isEmpty
+                                ? String(localized: "没有进程") : String(localized: "没有符合条件的进程"))
                     }
-                    .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    ForEach(shown, id: \.pid) { process in
+                        Button {
+                            opened = processes.details(process.pid).map(Opened.init)
+                        } label: {
+                            ProcessRow(
+                                name: process.name,
+                                details: ["PID \(process.pid)", process.user ?? "—", Describe.processState(process.state)]
+                                    .joined(separator: " · "),
+                                cpu: process.cpu, memory: process.memory, order: processes.order
+                            )
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    }
+                } header: {
+                    ProcessHeadings(order: $processes.order)
                 }
-            } header: {
-                ProcessHeadings(order: $processes.order)
             }
+            .listRowBackground(Palette.chrome)
         }
         .listStyle(.plain)
         .id(processes.order)

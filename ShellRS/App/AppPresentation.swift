@@ -9,7 +9,6 @@ enum AppSheet: Identifiable {
     case group(GroupEditor.Subject)
     case credential(CredentialEditor.Subject)
     case sync(SyncView.Sheet)
-    case login(TerminalSession, Prompt)
     case transfers(FilesModel)
     case downloads(FilesModel)
     case file(FilesModel, FileShown)
@@ -23,7 +22,6 @@ enum AppSheet: Identifiable {
         case .group(let subject): "group:\(subject.id)"
         case .credential(let subject): "credential:\(subject.id)"
         case .sync(let sheet): "sync:\(sheet.id)"
-        case .login(let session, let prompt): "login:\(session.id):\(prompt.id)"
         case .transfers(let files): "transfers:\(ObjectIdentifier(files))"
         case .downloads(let files): "downloads:\(ObjectIdentifier(files))"
         case .file(let files, let file): "file:\(ObjectIdentifier(files)):\(file.path)"
@@ -45,9 +43,6 @@ struct AppSheetView: View {
         case .credential(let subject): CredentialEditor(subject: subject)
         case .sync(let sheet):
             SyncSheetView(sync: model.sync, sheet: sheet) { model.sheet = nil }
-        case .login(let session, let prompt):
-            PromptSheet(prompt: prompt) { session.answer($0) }
-                .id(prompt.id)
         case .transfers(let files): TransfersView(files: files)
         case .downloads(let files):
             NavigationStack {

@@ -6,15 +6,14 @@ import SwiftUI
 struct MonitorPane: View {
     let monitor: TerminalMonitor
     let session: TerminalSession
-    let close: () -> Void
 
     var body: some View {
         ToolPage(
-            title: SideTool.monitor.title, subtitle: monitor.system?.os, notice: .constant(nil), close: close
+            title: SideTool.monitor.title, subtitle: monitor.system?.os, notice: .constant(nil)
         ) {
         } content: {
             ToolContent(
-                read: monitor.snapshot, unread: monitor.unread, icon: SideTool.monitor.icon, words: Self.words
+                read: monitor.snapshot, unread: monitor.unread, icon: SideTool.monitor.symbol, words: Self.words
             ) { snapshot in
                 List {
                     HostStatusSections(monitor: monitor, snapshot: snapshot)

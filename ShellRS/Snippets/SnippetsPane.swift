@@ -2,14 +2,15 @@ import ShellRSCore
 import SwiftUI
 import UIKit
 
-/// 命令片段 beside a terminal or under it, as the desktop's right sidebar has
+/// 命令片段 of a terminal, as the desktop's right sidebar has
 /// them: the categories and the snippets in them, a tap typing one into the
 /// terminal (and running it, for one that runs on a tap), a long press for
 /// the rest. They are every host's, so editing one here edits it everywhere
 /// sync goes.
 struct SnippetsPane: View {
     let session: TerminalSession
-    let close: () -> Void
+    /// A tap left a command on the terminal's line, or took it into a session.
+    let typed: () -> Void
 
     @Environment(AppModel.self) private var model
     @State private var searching = false
@@ -21,7 +22,7 @@ struct SnippetsPane: View {
     var body: some View {
         let snippets = model.snippets
         let rows = snippets.rows(query)
-        ToolPage(title: SideTool.snippets.title, notice: $notice, close: close) {
+        ToolPage(title: SideTool.snippets.title, notice: $notice) {
             SearchButton(searching: $searching, query: $query)
             Menu("新建", systemImage: "plus") {
                 Button("新建片段", systemImage: "plus") { model.sheet = .snippet(.new(category: nil)) }
@@ -36,7 +37,7 @@ struct SnippetsPane: View {
                 }
                 if snippets.snippets.isEmpty, snippets.categories.isEmpty {
                     ContentUnavailableView {
-                        Label("还没有命令片段", systemImage: SideTool.snippets.icon)
+                        Label("还没有命令片段", systemImage: SideTool.snippets.symbol)
                     } description: {
                         Text("把常用的命令存成片段，点一下就输入到当前终端。电脑版的片段开了云同步也会出现在这里。")
                     } actions: {
@@ -44,17 +45,20 @@ struct SnippetsPane: View {
                     }
                 } else {
                     List {
-                        if rows.isEmpty {
-                            ToolNote(text: String(localized: "没有符合条件的片段"))
-                        }
-                        ForEach(rows) { row in
-                            switch row {
-                            case .category(let category, let depth, let count, let folded):
-                                self.row(category, depth: depth, count: count, folded: folded)
-                            case .snippet(let snippet, let depth):
-                                self.row(snippet, depth: depth)
+                        Group {
+                            if rows.isEmpty {
+                                ToolNote(text: String(localized: "没有符合条件的片段"))
+                            }
+                            ForEach(rows) { row in
+                                switch row {
+                                case .category(let category, let depth, let count, let folded):
+                                    self.row(category, depth: depth, count: count, folded: folded)
+                                case .snippet(let snippet, let depth):
+                                    self.row(snippet, depth: depth)
+                                }
                             }
                         }
+                        .listRowBackground(Palette.chrome)
                     }
                     .listStyle(.plain)
                 }
@@ -142,6 +146,9 @@ struct SnippetsPane: View {
 
     private func enter(_ snippet: Snippet, run: Bool) {
         notice = session.enterCommand(snippet.command, run: run)
+        if notice == nil, !run {
+            typed()
+        }
     }
 
     private func delete(_ snippet: Snippet) {

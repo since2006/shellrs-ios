@@ -19,9 +19,14 @@ struct WideRoot: View {
             // the tools of.
             if model.sideToolBeside, let tool = model.sideTool, let session = model.shownSession {
                 divider
-                SideToolPane(tool: tool, session: session, place: .beside)
-                    .frame(width: tool.width)
-                    .background { Palette.bg.ignoresSafeArea() }
+                VStack(spacing: 0) {
+                    ToolStrip(tools: model.sideToolsShown, shown: tool, session: session) {
+                        model.sideTool = $0
+                    }
+                    SideToolPane(tool: tool, session: session)
+                }
+                .frame(width: tool.width)
+                .background { Palette.chrome.ignoresSafeArea() }
             }
         }
         .background { Palette.bg.ignoresSafeArea() }

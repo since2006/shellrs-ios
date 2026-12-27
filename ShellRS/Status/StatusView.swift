@@ -40,7 +40,6 @@ struct StatusList: View {
     @Environment(AppModel.self) private var model
     @Environment(\.wideWindow) private var wide
     @State private var choosing = false
-    @State private var answering: HostMonitor?
 
     /// The narrowest a card in the grid: its rings with the network beside
     /// them, and its buttons beside its name.
@@ -130,9 +129,6 @@ struct StatusList: View {
             StatusHostPicker()
                 .environment(model)
         }
-        .sheet(item: $answering) { monitor in
-            StatusPrompt(monitor: monitor) { answering = nil }
-        }
         .onAppear { status.pageAppeared() }
         .onDisappear { status.pageDisappeared() }
     }
@@ -145,7 +141,7 @@ struct StatusList: View {
         Button {
             if monitor.isAsking {
                 // The login waits: answer before anything else.
-                answering = monitor
+                model.monitorAnswered = monitor
             } else {
                 model.statusPath.append(.host(monitor.id))
             }
@@ -607,26 +603,6 @@ private struct LiveDot: View {
         Image(systemName: "circle.fill")
             .font(.system(size: 7))
             .foregroundStyle(color)
-    }
-}
-
-/// What a host's login asks, for 状态: answered here, it goes on reading.
-struct StatusPrompt: View {
-    let monitor: HostMonitor
-    let done: () -> Void
-
-    var body: some View {
-        if case .asking(let prompt) = monitor.state {
-            PromptSheet(prompt: prompt) { reply in
-                monitor.answer(reply)
-                done()
-            }
-            .id(prompt.id)
-        } else {
-            // Answered or gone meanwhile.
-            Color.clear
-                .onAppear(perform: done)
-        }
     }
 }
 

@@ -128,32 +128,44 @@ struct EmptyPage<Actions: View>: View {
     var body: some View {
         GeometryReader { room in
             ScrollView {
-                VStack(spacing: Space.x8) {
-                    if let icon {
-                        LucideIcon(
-                            icon, size: 32, color: Palette.textMuted, weight: Lucide.Weight.thin)
-                    }
-                    Text(title)
-                        .type(.panelTitle)
-                        .accessibilityAddTraits(.isHeader)
-                    if let text {
-                        Text(text)
-                            .type(.body, Palette.textSoft)
-                            .frame(maxWidth: 300)
-                    }
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Space.x12) { actions }
-                        VStack(spacing: Space.x8) { actions }
-                    }
-                    .padding(.top, Space.x8)
-                }
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, Space.x24)
-                .padding(.vertical, Space.x32)
-                .frame(maxWidth: .infinity, minHeight: room.size.height)
+                EmptyWords(icon: icon, title: title, text: text) { actions }
+                    .frame(maxWidth: .infinity, minHeight: room.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
+    }
+}
+
+/// What an `EmptyPage` says, for a page that has more under it and scrolls by
+/// itself.
+struct EmptyWords<Actions: View>: View {
+    var icon: Lucide?
+    let title: String
+    var text: String?
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        VStack(spacing: Space.x8) {
+            if let icon {
+                LucideIcon(icon, size: 32, color: Palette.textMuted, weight: Lucide.Weight.thin)
+            }
+            Text(title)
+                .type(.panelTitle)
+                .accessibilityAddTraits(.isHeader)
+            if let text {
+                Text(text)
+                    .type(.body, Palette.textSoft)
+                    .frame(maxWidth: 300)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.x12) { actions }
+                VStack(spacing: Space.x8) { actions }
+            }
+            .padding(.top, Space.x8)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, Space.x24)
+        .padding(.vertical, Space.x32)
     }
 }
 

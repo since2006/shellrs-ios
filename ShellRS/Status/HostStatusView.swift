@@ -10,7 +10,6 @@ struct HostStatusView: View {
     let monitor: HostMonitor
 
     @Environment(AppModel.self) private var model
-    @State private var answering = false
     @State private var showsProcesses = false
 
     var body: some View {
@@ -51,9 +50,6 @@ struct HostStatusView: View {
                 }
             }
         }
-        .sheet(isPresented: $answering) {
-            StatusPrompt(monitor: monitor) { answering = false }
-        }
         .onAppear {
             model.status.pageAppeared()
             monitor.showDetails()
@@ -81,7 +77,7 @@ struct HostStatusView: View {
             }
             switch monitor.state {
             case .asking:
-                Button("处理…") { answering = true }
+                Button("处理…") { model.monitorAnswered = monitor }
             case .failed, .unsupported:
                 Button("重新连接") { monitor.reconnect() }
             case .idle, .connecting, .live:

@@ -2,8 +2,7 @@ import SwiftUI
 
 /// The tools of a terminal, as the desktop's right sidebar has them and in
 /// its order, one at a time: beside the terminal on a wide window with
-/// room; otherwise the `docked` ones under it, half the window, so what a
-/// tap types in shows above, and the others over it. As Android's
+/// room; otherwise in a panel drawn up from under it. As Android's
 /// `SideTool`.
 enum SideTool: String, CaseIterable, Hashable {
     // What the desktop calls them in its settings (`sidebar_tools`), never
@@ -27,9 +26,9 @@ enum SideTool: String, CaseIterable, Hashable {
         self == .assistant ? AppLayout.assistantMinimum : AppLayout.filesMinimum
     }
 
-    /// Whether it goes under the terminal where there is no room beside it:
-    /// what it types in shows above it.
-    var docked: Bool {
+    /// Whether it types into the terminal: the panel it is in opens half up,
+    /// for that to show above it.
+    var types: Bool {
         switch self {
         case .snippets, .history, .tmux: true
         default: false
@@ -40,7 +39,24 @@ enum SideTool: String, CaseIterable, Hashable {
     /// desktop: few hosts have a GPU.
     static let hiddenAtFirst: Set<String> = [SideTool.gpu.key]
 
-    var icon: String {
+    var icon: Lucide {
+        switch self {
+        case .snippets: .codeXml
+        case .history: .rotateCcwClock
+        case .files: .folder
+        case .assistant: .botMessageSquare
+        case .tmux: .layers
+        case .docker: .docker
+        case .services: .serverCog
+        case .processes: .listFilter
+        case .connections: .network
+        case .monitor: .activity
+        case .gpu: .gpu
+        }
+    }
+
+    /// The system's symbol for it, in the tools that are not redrawn yet.
+    var symbol: String {
         switch self {
         case .snippets: "chevron.left.forwardslash.chevron.right"
         case .history: "clock.arrow.circlepath"
@@ -111,12 +127,4 @@ enum SideTool: String, CaseIterable, Hashable {
         case .gpu: session.gpu != nil
         }
     }
-}
-
-/// Where a tool's page is: beside the terminal, under it half the window,
-/// or over it.
-enum ToolPlace {
-    case beside
-    case docked
-    case over
 }

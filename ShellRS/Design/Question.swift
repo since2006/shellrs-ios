@@ -35,7 +35,7 @@ extension View {
         overlay {
             ZStack {
                 if let question {
-                    QuestionDialog(question: question)
+                    QuestionDialog(question: question) {}
                         .transition(.opacity)
                 }
             }
@@ -44,9 +44,15 @@ extension View {
     }
 }
 
-private struct QuestionDialog: View {
+/// A question's card in the middle of what it is over, which cannot be
+/// reached meanwhile; `extra` between its words and its answers.
+struct QuestionDialog<Extra: View>: View {
     let question: Question
+    @ViewBuilder let extra: Extra
     @Environment(\.largeText) private var large
+    @Environment(\.verticalSizeClass) private var vertical
+    /// How high what it says is.
+    @State private var height = CGFloat.infinity
 
     var body: some View {
         ZStack {
@@ -56,7 +62,9 @@ private struct QuestionDialog: View {
                 .onTapGesture {}
                 .accessibilityHidden(true)
             card
-                .padding(Space.x24)
+                .padding(.horizontal, Space.x24)
+                // A phone on its side, with its keyboard up, has little to spare.
+                .padding(.vertical, vertical == .compact ? Space.x8 : Space.x24)
         }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -71,11 +79,18 @@ private struct QuestionDialog: View {
 
     private var card: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.xl, style: .continuous)
-        return ViewThatFits(in: .vertical) {
+        // One view, whether it scrolls or not: as the keyboard comes up for a
+        // field in it and leaves less room, the field stays the same.
+        return ScrollView {
             content
-            ScrollView { content }
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    height = $0
+                }
         }
-        .frame(maxWidth: 320)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxWidth: 320, maxHeight: height)
         .clipShape(shape)
         .floatingCard(shape)
     }
@@ -93,6 +108,7 @@ private struct QuestionDialog: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            extra
             if question.stacked || large {
                 VStack(spacing: Space.x8) {
                     ForEach(question.answers) { button($0) }

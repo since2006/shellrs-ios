@@ -279,30 +279,41 @@ struct RecentTile: View {
     @Environment(\.typeScale) private var scale
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
         // Not its row's: one is held, not both.
         HoldButton(source: "recent \(host.id)", resting: Palette.chrome) {
             actions.menu(host)
         } action: {
             actions.connect(host)
         } content: {
-            HStack(spacing: Space.x12) {
-                HostMark(host: host, size: 28)
-                VStack(alignment: .leading, spacing: Space.x2) {
-                    Text(host.title)
-                        .type(.body)
-                        .lineLimit(1)
-                    Text(host.address)
-                        .type(.dataSm, Palette.textMuted)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            RecentCard(host: host)
+                .frame(width: 148 * min(max(scale, 1), 1.6))
+        }
+    }
+}
+
+/// What the card of a host connected lately has in it, on a button's
+/// background.
+struct RecentCard: View {
+    let host: Host
+
+    var body: some View {
+        HStack(spacing: Space.x12) {
+            HostMark(host: host, size: 28)
+            VStack(alignment: .leading, spacing: Space.x2) {
+                Text(host.title)
+                    .type(.body)
+                    .lineLimit(1)
+                Text(host.address)
+                    .type(.dataSm, Palette.textMuted)
+                    .lineLimit(1)
             }
-            .padding(.horizontal, Space.x12)
-            .padding(.vertical, Space.x6)
-            .frame(width: 148 * min(max(scale, 1), 1.6))
-            .frame(minHeight: 60)
-            .overlay { shape.strokeBorder(Palette.line) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, Space.x12)
+        .padding(.vertical, Space.x6)
+        .frame(minHeight: 60)
+        .overlay {
+            RoundedRectangle(cornerRadius: Radius.md, style: .continuous).strokeBorder(Palette.line)
         }
     }
 }

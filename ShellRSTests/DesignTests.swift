@@ -15,6 +15,13 @@ struct DesignTests {
         }
     }
 
+    /// Half up it leaves the terminal in sight, but on a phone on its side.
+    @Test func theToolsPanelIsHalvedWhereThereIsRoom() {
+        #expect(ToolPanelSize.half(of: 700) == 434)
+        #expect(ToolPanelSize.half(of: 300) == 292)
+        #expect(ToolPanelSize.half(of: 0) == 0)
+    }
+
     @Test func everyIconIsRead() {
         for (name, icon) in Lucide.all {
             #expect(!icon.path.isEmpty, "\(name)")
@@ -37,6 +44,8 @@ struct DesignTests {
         // Under a button, their ends in line.
         let button = CGRect(x: 340, y: 60, width: 44, height: 44)
         #expect(corner(.under(button)) == CGPoint(x: 144, y: 58))
+        // Under a button, their starts in line.
+        #expect(corner(.below(CGRect(x: 50, y: 60, width: 200, height: 44))) == CGPoint(x: 50, y: 58))
     }
 
     @Test func aHostsLoginAndRouteInALine() {

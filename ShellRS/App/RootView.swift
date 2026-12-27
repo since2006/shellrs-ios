@@ -11,6 +11,8 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
+        // A narrow window's terminal is over its pages.
+        let covered = !model.isWide && model.terminalPresented
         GeometryReader { geometry in
             ZStack {
                 Group {
@@ -20,31 +22,14 @@ struct RootView: View {
                         CompactRoot()
                     }
                 }
-                .allowsHitTesting(
-                    !model.sideToolCoversTerminal
-                        && (model.isWide || !model.terminalPresented)
-                )
-                .accessibilityHidden(
-                    model.sideToolCoversTerminal
-                        || (!model.isWide && model.terminalPresented))
+                .allowsHitTesting(!covered)
+                .accessibilityHidden(covered)
 
                 // A full-window layer, in the same scene as the workspace. Unlike a
                 // modal cover, its teardown cannot race a second terminal presenter.
-                if !model.isWide, model.terminalPresented,
-                    let session = model.shownSession
-                {
+                if covered, let session = model.shownSession {
                     TerminalScreen(session: session)
-                        .id(session.id)
-                        .allowsHitTesting(!model.sideToolCoversTerminal)
-                        .accessibilityHidden(model.sideToolCoversTerminal)
                         .zIndex(1)
-                }
-                if model.sideToolCoversTerminal, let tool = model.sideTool,
-                    let session = model.shownSession
-                {
-                    SideToolPane(tool: tool, session: session, place: .over)
-                        .background(.background)
-                        .zIndex(2)
                 }
             }
             .onChange(
@@ -56,11 +41,12 @@ struct RootView: View {
         }
         .floats()
         .modifier(OpenTerminalPrompt())
+        .modifier(LoginPrompts())
         .environment(\.wideWindow, model.isWide)
         .sheet(
             item: Binding(
-                get: { model.presentedSheet },
-                set: { if $0 == nil { model.dismissSheet() } })
+                get: { model.sheet },
+                set: { if $0 == nil { model.sheet = nil } })
         ) { sheet in
             AppSheetView(sheet: sheet)
                 .environment(model)
@@ -98,7 +84,7 @@ private struct CompactRoot: View {
             Group {
                 StatusTab().tag(AppTab.status)
                 HostListView().tag(AppTab.hosts)
-                SessionsView().tag(AppTab.terminals)
+                SessionsPage().tabBar().tag(AppTab.terminals)
                 SettingsView().tag(AppTab.settings)
             }
             .toolbar(.hidden, for: .tabBar)
@@ -111,7 +97,7 @@ private struct CompactRoot: View {
     private var notice: Question? {
         let sync = model.sync
         guard let attention = sync.notice, !sync.pageShown, !model.terminalPresented,
-            model.presentedSheet == nil
+            model.sheet == nil
         else { return nil }
         return Question(
             title: String(localized: "同步"),
@@ -136,7 +122,7 @@ private struct ActiveTransferPrompts: ViewModifier {
         content.modifier(
             WindowTransferPrompts(
                 files: model.shownSession?.files,
-                active: model.showsFiles && model.presentedSheet == nil
+                active: model.showsFiles && model.sheet == nil
                     && model.terminalShown))
     }
 }

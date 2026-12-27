@@ -7,7 +7,6 @@ import SwiftUI
 struct GpuPane: View {
     @Bindable var gpu: GpuModel
     let session: TerminalSession
-    let close: () -> Void
     @State private var opened: Opened?
 
     private struct Opened: Identifiable {
@@ -18,11 +17,11 @@ struct GpuPane: View {
     var body: some View {
         ToolPage(
             title: SideTool.gpu.title, subtitle: gpu.read.map(Self.summary),
-            notice: opened == nil ? $gpu.notice : .constant(nil), close: close
+            notice: opened == nil ? $gpu.notice : .constant(nil)
         ) {
             RefreshButton(reading: gpu.reading, action: gpu.refresh)
         } content: {
-            ToolContent(read: gpu.read, unread: gpu.unread, icon: SideTool.gpu.icon, words: Self.words) { read in
+            ToolContent(read: gpu.read, unread: gpu.unread, icon: SideTool.gpu.symbol, words: Self.words) { read in
                 List {
                     about(read)
                     if !read.devices.isEmpty {

@@ -225,17 +225,8 @@ struct HostEditor: View {
             .onDisappear {
                 test.stop()
             }
-            .sheet(
-                isPresented: Binding(
-                    get: { test.prompt != nil },
-                    set: { if !$0, test.prompt != nil { test.answer(.cancel) } })
-            ) {
-                if let prompt = test.prompt {
-                    PromptSheet(prompt: prompt) { test.answer($0) }
-                        .id(prompt.id)
-                }
-            }
         }
+        .asksLogin(test.prompt, [user, address].filter { !$0.isEmpty }.joined(separator: "@")) { test.answer($0) }
         .interactiveDismissDisabled()
     }
 

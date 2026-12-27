@@ -7,6 +7,10 @@ struct MenuItem: Identifiable {
     let title: String
     let icon: Lucide?
     let danger: Bool
+    /// Not now: it is seen, and does nothing.
+    var enabled = true
+    /// More than an icon and a word: all of its row.
+    private(set) var row: AnyView?
     let action: () -> Void
 
     init(_ title: String, _ icon: Lucide, danger: Bool = false, action: @escaping () -> Void) {
@@ -14,6 +18,15 @@ struct MenuItem: Identifiable {
         self.icon = icon
         self.danger = danger
         self.action = action
+    }
+
+    /// One that is more than an icon and a word.
+    init(_ title: String, action: @escaping () -> Void, @ViewBuilder row: () -> some View) {
+        self.title = title
+        icon = nil
+        danger = false
+        self.action = action
+        self.row = AnyView(row())
     }
 
     private init() {
@@ -35,6 +48,8 @@ final class Floating {
         case at(CGPoint)
         /// Under a button, ending where it ends.
         case under(CGRect)
+        /// Under a button, starting where it starts.
+        case below(CGRect)
     }
 
     struct Shown {
@@ -42,12 +57,18 @@ final class Floating {
         let place: Place
         /// What was held: it stays pressed while its menu shows.
         let source: AnyHashable?
+        let width: CGFloat
+        /// As what it is of: a terminal's are dark in a light window.
+        let scheme: ColorScheme?
     }
 
     private(set) var shown: Shown?
 
-    func show(_ items: [MenuItem], at place: Place, from source: AnyHashable? = nil) {
-        shown = Shown(items: items, place: place, source: source)
+    func show(
+        _ items: [MenuItem], at place: Place, from source: AnyHashable? = nil, width: CGFloat = 240,
+        scheme: ColorScheme? = nil
+    ) {
+        shown = Shown(items: items, place: place, source: source, width: width, scheme: scheme)
     }
 
     func dismiss() {
@@ -96,6 +117,7 @@ private struct FloatingMenu: View {
     let shown: Floating.Shown
     let dismiss: () -> Void
     @Environment(\.typeScale) private var scale
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         GeometryReader { room in
@@ -115,6 +137,7 @@ private struct FloatingMenu: View {
                 menu
             }
         }
+        .environment(\.colorScheme, shown.scheme ?? scheme)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, dismiss)
@@ -127,7 +150,7 @@ private struct FloatingMenu: View {
             rows
             ScrollView { rows }
         }
-        .frame(width: 240 * min(scale, 1.3))
+        .frame(width: shown.width * min(scale, 1.3))
         .floatingCard(shape)
     }
 
@@ -135,7 +158,11 @@ private struct FloatingMenu: View {
         VStack(spacing: 0) {
             ForEach(shown.items) { item in
                 if let icon = item.icon {
-                    row(item, icon)
+                    row(item) {
+                        line(item, icon)
+                    }
+                } else if let each = item.row {
+                    row(item) { each }
                 } else {
                     Palette.line
                         .frame(height: 1)
@@ -147,22 +174,28 @@ private struct FloatingMenu: View {
         .padding(Space.x6)
     }
 
-    private func row(_ item: MenuItem, _ icon: Lucide) -> some View {
-        let color = item.danger ? Palette.danger : Palette.text
-        return Button {
+    private func row(_ item: MenuItem, @ViewBuilder content: () -> some View) -> some View {
+        Button {
             dismiss()
             item.action()
         } label: {
-            HStack(spacing: Space.x12) {
-                LucideIcon(icon, color: color)
-                Text(item.title)
-                    .type(.body, color)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, Space.x12)
-            .frame(minHeight: Dimens.rowCompact)
+            content()
+                .padding(.horizontal, Space.x12)
+                .frame(minHeight: Dimens.rowCompact)
         }
         .buttonStyle(PressStyle(radius: Radius.sm))
+        .disabled(!item.enabled)
+        .opacity(item.enabled ? 1 : Opacity.disabled)
+    }
+
+    private func line(_ item: MenuItem, _ icon: Lucide) -> some View {
+        let color = item.danger ? Palette.danger : Palette.text
+        return HStack(spacing: Space.x12) {
+            LucideIcon(icon, color: color)
+            Text(item.title)
+                .type(.body, color)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 }
 
@@ -206,6 +239,10 @@ struct MenuPlace: Layout {
             above = y
         case .under(let frame):
             x = frame.maxX - origin.x - size.width
+            y = frame.maxY - origin.y + Space.x4
+            above = frame.minY - origin.y - Space.x4
+        case .below(let frame):
+            x = frame.minX - origin.x
             y = frame.maxY - origin.y + Space.x4
             above = frame.minY - origin.y - Space.x4
         }

@@ -40,7 +40,7 @@ struct PresentationContinuityTests {
         try await waitUntil("the compact shell returns") { !model.isWide }
         #expect(controller.presentedViewController === editor)
         #expect(field.text == "unfinished-host-name")
-        model.dismissSheet()
+        model.sheet = nil
     }
 
     private func fields(in view: UIView) -> [UITextField] {

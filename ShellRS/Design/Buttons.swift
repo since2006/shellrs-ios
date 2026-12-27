@@ -128,11 +128,12 @@ struct IconMenu: View {
     var size = Dimens.iconLg
     let items: [MenuItem]
     @Environment(Floating.self) private var floating
+    @Environment(\.colorScheme) private var scheme
     @State private var frame = CGRect.zero
 
     var body: some View {
         IconAction(icon, label, size: size) {
-            floating.show(items, at: .under(frame))
+            floating.show(items, at: .under(frame), scheme: scheme)
         }
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
