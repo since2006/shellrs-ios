@@ -279,7 +279,7 @@ private struct HostColumn: View {
                         .padding(.bottom, Space.x16)
                     }
                     if showsAd, model.ads.ad(for: placement) != nil {
-                        AdCard(placement: placement, fill: Palette.chrome)
+                        AdCard(placement: placement)
                             .padding(.horizontal, Space.x16)
                             .padding(.bottom, Space.x16)
                     }

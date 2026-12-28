@@ -103,7 +103,7 @@ struct SessionsPage: View {
     }
 
     private func ad(_ placement: AdPlacement) -> some View {
-        AdCard(placement: placement, fill: Palette.chrome)
+        AdCard(placement: placement)
             .frame(maxWidth: 440)
             .padding(.top, Space.x16)
     }

@@ -14,6 +14,7 @@ import SwiftUI
         }
 
         func updateUIView(_ view: NativeAdCardView, context: Context) {
+            view.scale = context.environment.typeScale
             if let nativeAd = ad.content as? NativeAd {
                 view.show(nativeAd)
             }
@@ -37,50 +38,59 @@ import SwiftUI
     /// mark in the top right, inside the padding so that a list row's
     /// rounded corner never clips it, and the first line of words clear of it.
     final class NativeAdCardView: NativeAdView {
-        private static let padding: CGFloat = 12
+        private static let padding = Space.x12
         private static let mediaSide: CGFloat = 120
         private static let choicesSide: CGFloat = 15
 
         private let media = MediaView()
-        private let choices = AdChoicesView()
+        private let choices = ChoicesView()
         /// The SDK centres what it puts in the AdChoices view on it, and that
         /// can be wider than the view (谷歌广告 is 49 points): the view takes
         /// its width, so that it stays inside the padding.
         private lazy var choicesWidth = choices.widthAnchor.constraint(
             equalToConstant: Self.choicesSide)
-        private let badge = InsetLabel(insets: UIEdgeInsets(top: 1, left: 4, bottom: 1, right: 4))
+        private let badge = InsetLabel(insets: UIEdgeInsets(top: 1, left: 6, bottom: 1, right: 6))
         private let advertiser = UILabel()
         private let headline = UILabel()
         private let body = UILabel()
-        private let action = InsetLabel(insets: UIEdgeInsets(top: 5, left: 12, bottom: 5, right: 12))
+        private let action = UILabel()
+
+        /// How much larger than normal the text is.
+        var scale: CGFloat = 0 {
+            didSet {
+                guard scale != oldValue else { return }
+                let note = UIFont.systemFont(ofSize: TypeStyle.note.size * scale)
+                let strong = UIFont.systemFont(
+                    ofSize: TypeStyle.button.size * scale, weight: .semibold)
+                for label in [badge, advertiser, body] { label.font = note }
+                for label in [headline, action] { label.font = strong }
+            }
+        }
 
         override init(frame: CGRect) {
             super.init(frame: frame)
             backgroundColor = .clear
 
             media.contentMode = .scaleAspectFit
+            media.backgroundColor = UIColor(Palette.surface)
             media.clipsToBounds = true
-            media.layer.cornerRadius = 8
+            media.layer.cornerRadius = Radius.sm
 
             badge.text = String(localized: "广告")
-            badge.font = .preferredFont(forTextStyle: .caption2).bold
-            badge.textColor = .white
-            badge.backgroundColor = .systemOrange
+            badge.textColor = UIColor(Palette.textSoft)
             badge.layer.cornerRadius = 4
-            badge.clipsToBounds = true
+            badge.layer.borderWidth = 1
+            outline()
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) {
+                (view: NativeAdCardView, _) in view.outline()
+            }
             badge.setContentHuggingPriority(.required, for: .horizontal)
             badge.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-            style(advertiser, .caption1, color: .secondaryLabel, lines: 1)
-            style(headline, .headline, color: .label, lines: 2)
-            style(body, .footnote, color: .secondaryLabel, lines: 2)
-
-            action.font = .preferredFont(forTextStyle: .subheadline).bold
-            action.adjustsFontForContentSizeCategory = true
-            action.textColor = .white
-            action.backgroundColor = .tintColor
-            action.layer.cornerRadius = 8
-            action.clipsToBounds = true
+            style(advertiser, Palette.textMuted, lines: 1)
+            style(headline, Palette.text, lines: 2)
+            style(body, Palette.textSoft, lines: 2)
+            style(action, Palette.accent, lines: 1)
             // The SDK handles the taps on the whole ad.
             action.isUserInteractionEnabled = false
 
@@ -92,8 +102,7 @@ import SwiftUI
             let words = UIStackView(arrangedSubviews: [marks, headline, body, action])
             words.axis = .vertical
             words.alignment = .leading
-            words.spacing = 4
-            words.setCustomSpacing(8, after: body)
+            words.spacing = Space.x6
 
             for view in [media, words, choices] as [UIView] {
                 view.translatesAutoresizingMaskIntoConstraints = false
@@ -158,15 +167,34 @@ import SwiftUI
             nativeAd = ad
         }
 
-        private func style(_ label: UILabel, _ style: UIFont.TextStyle, color: UIColor, lines: Int) {
-            label.font = .preferredFont(forTextStyle: style)
-            label.adjustsFontForContentSizeCategory = true
-            label.textColor = color
+        private func style(_ label: UILabel, _ color: Color, lines: Int) {
+            label.textColor = UIColor(color)
             label.numberOfLines = lines
+        }
+
+        /// A layer's color does not follow the appearance by itself.
+        private func outline() {
+            badge.layer.borderColor =
+                UIColor(Palette.control).resolvedColor(with: traitCollection).cgColor
         }
     }
 
-    /// A label with room around its text, for the 广告 mark and the action.
+    /// The SDK puts its mark in it when it likes, which lays out this view
+    /// alone: the card is to make room for the mark too.
+    private final class ChoicesView: AdChoicesView {
+        private var laidOut: CGFloat = 0
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            let width = subviews.map(\.frame.width).max() ?? 0
+            if laidOut != width {
+                laidOut = width
+                superview?.setNeedsLayout()
+            }
+        }
+    }
+
+    /// A label with room around its text, for the 广告 mark.
     private final class InsetLabel: UILabel {
         private let insets: UIEdgeInsets
 
@@ -189,13 +217,6 @@ import SwiftUI
             return CGSize(
                 width: size.width + insets.left + insets.right,
                 height: size.height + insets.top + insets.bottom)
-        }
-    }
-
-    extension UIFont {
-        fileprivate var bold: UIFont {
-            fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: 0) }
-                ?? self
         }
     }
 #else

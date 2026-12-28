@@ -22,8 +22,9 @@ iOS 版 ShellRS 的全部功能免费：SSH、SFTP、云同步都不再受限。
 
 原生广告的布局在 `ShellRS/Ads/NativeAdCard.swift`，用代码搭 `NativeAdView`：
 - 左边是 `MediaView`，120×120，满足 SDK 的最小尺寸；
-- 右边依次是「广告」标记和广告主、标题、正文、行动按钮；
-- AdChoices 标记放在右上角的 `AdChoicesView` 里，留在内边距以内，列表行的圆角不会裁掉它。SDK 把内容居中放进这个视图，内容可能比标记宽（中文是 49pt 宽的「谷歌广告」），视图就跟着内容变宽；只有第一行（「广告」标记和广告主）给它让位；
+- 右边依次是「广告」标记（描边小标签）和广告主、标题、正文、行动按钮（青色的字，不加底色），字号和颜色取设计样式的 `note`、`button`，跟着系统字号放大；
+- 外框同旁边的卡片（`CardColumn`），下面是「去除广告」；
+- AdChoices 标记放在右上角的 `AdChoicesView` 里，留在内边距以内，列表行的圆角不会裁掉它。SDK 把内容居中放进这个视图，内容可能比标记宽（中文是 49pt 宽的「谷歌广告」），视图就跟着内容变宽（SDK 放进来的时机不定，`ChoicesView` 一变就让卡片重排）；只有第一行（「广告」标记和广告主）给它让位；
 - 行动按钮是 `UILabel`、不接收点击，点击由 SDK 处理。
 
 用测试广告时，SDK 会弹出「AdMob native ad validator」，结果是 No implementation issues found。

@@ -1,55 +1,27 @@
 import SwiftUI
 
-/// The ad of `placement` as a list section of its own, with the way to
-/// remove the ads under it. Nothing while there is no ad. A native ad is a
-/// card; a banner has its own look, so its row has no background.
-struct AdSection: View {
-    let placement: AdPlacement
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        if let ad = model.ads.ad(for: placement) {
-            Section {
-                switch placement.format {
-                case .native:
-                    NativeAdCard(ad: ad)
-                        .id(ad.id)
-                        .listRowInsets(EdgeInsets())
-                case .banner:
-                    BannerAdCard(ad: ad)
-                        .id(ad.id)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
-            } footer: {
-                RemoveAdsLink()
-            }
-        }
-    }
-}
-
-/// The ad of `placement` outside a list: a card like the start page's
-/// hosts, with the way to remove the ads under it. `fill` stands out from
-/// what is behind it: the grouped background by default.
+/// The ad of `placement`, between two sections of a page: a card like those
+/// beside it, or the banner as the SDK draws it, with the way to remove the
+/// ads under it. Nothing while there is no ad.
 struct AdCard: View {
     let placement: AdPlacement
-    var fill = Color(.secondarySystemGroupedBackground)
     @Environment(AppModel.self) private var model
 
     var body: some View {
         if let ad = model.ads.ad(for: placement) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.x6) {
                 switch placement.format {
                 case .native:
-                    NativeAdCard(ad: ad)
-                        .id(ad.id)
-                        .background(fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    CardColumn {
+                        NativeAdCard(ad: ad)
+                            .id(ad.id)
+                    }
                 case .banner:
                     BannerAdCard(ad: ad)
                         .id(ad.id)
                 }
                 RemoveAdsLink()
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, Space.x4)
             }
         }
     }
@@ -63,6 +35,7 @@ struct AdGridCard: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
         if placement.format == .native, let ad = model.ads.ad(for: placement) {
             VStack(alignment: .leading, spacing: 0) {
                 NativeAdCard(ad: ad)
@@ -70,12 +43,12 @@ struct AdGridCard: View {
                 Spacer(minLength: 0)
                 // In line with the ad's picture, inside its padding.
                 RemoveAdsLink()
-                    .padding([.horizontal, .bottom], 12)
+                    .padding([.horizontal, .bottom], Space.x12)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(
-                Color(.secondarySystemGroupedBackground),
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Palette.chrome)
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(Palette.line).allowsHitTesting(false) }
         }
     }
 }
@@ -86,13 +59,14 @@ private struct RemoveAdsLink: View {
 
     var body: some View {
         if model.purchases.configuration.isConfigured {
-            Button("去除广告") {
+            Button {
                 model.openAdSettings()
+            } label: {
+                Text("去除广告").type(.note, Palette.accent)
             }
-            .font(.footnote)
-            // In a list's row the system's own style takes the taps of the
-            // whole row, the ad's as well.
-            .buttonStyle(.borderless)
+            // A style of its own: a list's row takes the taps of the whole
+            // row for the system's, the ad's as well.
+            .buttonStyle(PressStyle(radius: Radius.sm))
         }
     }
 }
