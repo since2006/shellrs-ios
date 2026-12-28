@@ -4,6 +4,25 @@
 
 Write each version in English and Chinese in the same commit. Use `## [version]` for a build under review. After it reaches the App Store, add ` - YYYY-MM-DD` to both headings. See [the release guide](docs/RELEASE.md).
 
+## [1.2.0]
+
+ShellRS now has a look of its own, the same on iPhone and iPad.
+
+### Improved
+
+- A new interface throughout, light and dark.
+- On iPhone, the tools beside the terminal (Files, the AI assistant, Docker and more) come up from below it; drag up to fill the screen. When commands wait for your approval, Tools shows how many.
+- On iPad, the sidebar folds to a strip of icons, and a host’s details open beside the list, to be edited right there.
+- File details, transfers, processes, containers and other pages open in place; going back returns you to where you were.
+- In Files, tapping a file shows its details first, to preview or download it from there.
+- In Status, tapping a ring flips them all. Charts always show the last 3 minutes.
+- In forms, what is wrong is said right under the field, and leaving with unsaved changes asks first.
+
+### Fixed
+
+- The icons of Debian and some other systems are no longer distorted.
+- In a resizable window on iPad, the window’s buttons no longer cover the title bar.
+
 ## [1.1.0] - 2026-12-26
 
 ### Added
