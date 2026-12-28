@@ -43,14 +43,6 @@ struct RootView: View {
         .modifier(OpenTerminalPrompt())
         .modifier(LoginPrompts())
         .environment(\.wideWindow, model.isWide)
-        .sheet(
-            item: Binding(
-                get: { model.sheet },
-                set: { if $0 == nil { model.sheet = nil } })
-        ) { sheet in
-            AppSheetView(sheet: sheet)
-                .environment(model)
-        }
         .modifier(ActiveTransferPrompts())
         .modifier(HostListPrompts())
         .task { await model.purchases.start() }
@@ -96,8 +88,7 @@ private struct CompactRoot: View {
     /// or in a terminal.
     private var notice: Question? {
         let sync = model.sync
-        guard let attention = sync.notice, !sync.pageShown, !model.terminalPresented,
-            model.sheet == nil
+        guard let attention = sync.notice, !sync.pageShown, !model.terminalPresented
         else { return nil }
         return Question(
             title: String(localized: "同步"),
@@ -121,7 +112,7 @@ private struct ActiveTransferPrompts: ViewModifier {
         // Do not replace the content subtree when a file model opens or closes.
         content.modifier(
             FilesPrompts(
-                files: model.showsFiles && model.sheet == nil && model.terminalShown
+                files: model.showsFiles && model.terminalShown
                     ? model.shownSession?.files : nil,
                 // The panel is a phone's terminal's, which is dark.
                 dark: model.sideToolInPanel))

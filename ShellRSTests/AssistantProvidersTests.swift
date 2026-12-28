@@ -110,7 +110,7 @@ struct AssistantProvidersTests {
     }
 
     @Test func aPresetFillsInTheFormAndTheAddressFindsItsPreset() {
-        let form = ProviderForm(nil)
+        let form = ProviderForm(nil, assistant)
         #expect(form.name == "OpenAI")
         #expect(form.preset == .openAi)
         #expect(form.apiType == aiPresetService(preset: .openAi)?.protocol)
@@ -138,11 +138,19 @@ struct AssistantProvidersTests {
         // Rows left empty are not saved.
         form.models += [.init(name: " gpt-6 "), .init(name: "")]
         #expect(form.draft.models == ["gpt-6"])
+        // An address is asked for before it can be saved.
+        #expect(!form.checks.pass())
+        #expect(form.checks.wanted == .name)
+        form.name = "本机"
+        #expect(!form.checks.pass())
+        #expect(form.checks.wanted == .address)
+        form.typeAddress("http://localhost:1234/v1")
+        #expect(form.checks.pass())
     }
 
     @Test func refreshingAddsTheNewestOfALongListAndAllOfAShortOne() async throws {
-        let openAi = ProviderForm(nil)
-        _ = openAi.addModel()
+        let openAi = ProviderForm(nil, assistant)
+        openAi.addModel()
         openAi.models.append(.init(name: "gpt-6.2-sol"))
         service.models("gpt-4o", "gpt-6.2-sol", "gpt-6-luna", "gpt-6-realtime", "text-embedding-3-large")
         let listed = try await assistant.listModels(
@@ -156,7 +164,7 @@ struct AssistantProvidersTests {
                 == String(localized: "服务列出 \(5) 个模型，只加常用系列的最新一代：\(2) 个里新加了 \(1) 个"))
         #expect(openAi.models.map(\.name) == ["gpt-6.2-sol", "gpt-6-luna"])
 
-        let local = ProviderForm(nil)
+        let local = ProviderForm(nil, assistant)
         local.choose(.ollama)
         #expect(local.addListed(["qwen3:32b", "llama4:8b"]) == String(localized: "服务列出 \(2) 个模型，新加了 \(2) 个"))
         #expect(local.addListed([]) == String(localized: "服务没有列出模型，请自己填写"))

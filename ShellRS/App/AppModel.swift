@@ -41,7 +41,16 @@ final class AppModel {
     /// 状态 first, once it has hosts to show; the hosts until then. A wide
     /// window opens on its terminals: the hosts connected lately.
     var tab = AppTab.hosts
-    var settingsPath: [SettingsRoute] = []
+    /// The page of the settings shown: over them, or beside them where a wide
+    /// window has the room; `nil` for them alone.
+    var settingsRoute: SettingsRoute?
+    /// The form open over a page of the settings: a model service, a step of
+    /// setting sync up.
+    let settingsForms = FormSlot()
+    /// The forms open in a terminal's tools: a snippet or a category, and a
+    /// model service.
+    let snippetForms = FormSlot()
+    let assistantForms = FormSlot()
     var statusPath: [StatusRoute] = []
     /// The terminals open, oldest first.
     private(set) var sessions: [TerminalSession] = []
@@ -70,7 +79,6 @@ final class AppModel {
     /// Whether the window has been measured: the first time, a wide one
     /// opens on its terminals.
     @ObservationIgnored private var laidOut = false
-    var sheet: AppSheet?
     let hostListState = HostListState()
     let credentialListState = CredentialListState()
     /// Whether the window is a wide one: a sidebar and the page chosen in
@@ -219,14 +227,19 @@ final class AppModel {
             terminalPresented = terminalPresented && shownSession != nil && tab == .terminals
             if tab == .credentials {
                 tab = .settings
-                settingsPath = [.credentials]
+                settingsRoute = .credentials
+            } else if settingsRoute?.wide == true {
+                // A narrow window has these on the settings themselves.
+                settingsRoute = nil
             }
         } else if !wasWide && isWide {
             if terminalPresented {
                 tab = .terminals
-            } else if tab == .settings, settingsPath.first == .credentials {
-                tab = .credentials
-                settingsPath = []
+            } else if settingsRoute == .credentials {
+                settingsRoute = nil
+                if tab == .settings {
+                    tab = .credentials
+                }
             }
         }
     }
@@ -304,7 +317,7 @@ final class AppModel {
     /// Not while something else is in front: a keyboard attached would type
     /// into it unseen.
     var terminalInputAllowed: Bool {
-        guard sheet == nil, sessionAsking == nil, !(sideToolInPanel && panelIsFull) else {
+        guard sessionAsking == nil, !(sideToolInPanel && panelIsFull) else {
             return false
         }
         if showsFiles, let files = shownSession?.files, files.asks {
@@ -460,9 +473,9 @@ final class AppModel {
     }
 
     /// Whether a command may show the host list or the settings now: not
-    /// under the terminal over a narrow window, nor behind a sheet.
+    /// under the terminal over a narrow window, nor behind what a login asks.
     var canPresent: Bool {
-        sheet == nil && sessionAsking == nil && (isWide || !terminalPresented)
+        sessionAsking == nil && (isWide || !terminalPresented)
     }
 
     /// Shows the host list, and has it do `request`: ⌘N, ⌘⇧N, ⌘K.
@@ -482,10 +495,28 @@ final class AppModel {
         tab = .settings
     }
 
+    /// Goes to `route` of the settings, `nil` for them alone, and does
+    /// `then`; from the form open in them if there is one, which may ask
+    /// first.
+    func openSettings(_ route: SettingsRoute?, then: @escaping () -> Void = {}) {
+        tab = .settings
+        settingsForms.leave {
+            self.settingsRoute = route
+            then()
+        }
+    }
+
     /// 去除广告 under an ad: the settings, where the purchase is.
     func openAdSettings() {
-        settingsPath = []
-        openSettings()
+        guard canPresent else { return }
+        openSettings(isWide ? .ads : nil)
+    }
+
+    /// Shows what `host` is on a wide window's hosts, as from the credential
+    /// it uses.
+    func showHost(_ host: Host) {
+        tab = .hosts
+        hostListState.forms.leave { self.hostListState.chosen = host.id }
     }
 
     /// ⌘B: only a wide window has the sidebar.
@@ -524,8 +555,7 @@ final class AppModel {
         if !isWide {
             hideTerminal()
         }
-        tab = .settings
-        settingsPath = [.assistant]
+        openSettings(.assistant)
     }
 
     /// ⌘W: closes the terminal in sight, not one put away or behind
@@ -552,9 +582,7 @@ final class AppModel {
 
     /// Opens the sync page on what sync waits for the user to settle.
     func reviewSync() {
-        tab = .settings
-        settingsPath = [.sync]
-        sync.reviewRequested = true
+        openSettings(.sync) { self.sync.reviewRequested = true }
     }
 
     /// Ends `session` and forgets it. Closing the terminal shown goes back

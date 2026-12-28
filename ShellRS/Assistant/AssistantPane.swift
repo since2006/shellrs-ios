@@ -29,12 +29,18 @@ struct AssistantPane: View {
         let hosts = model.hosts
         let id = session.host.id
         let chat = session.openAssistant(assistant) { hosts.host(id) }
-        ToolStack(steps: $steps) {
-            conversation(chat, assistant)
-        } page: { step in
-            switch step {
-            case .history:
-                HistoryPage(chat: chat, back: .back($steps), asked: $asked, problem: $problem)
+        ToolForms(slot: model.assistantForms) { form in
+            if let form = form as? ProviderForm {
+                ProviderEditor(slot: model.assistantForms, form: form, place: .tool)
+            }
+        } tool: {
+            ToolStack(steps: $steps) {
+                conversation(chat, assistant)
+            } page: { step in
+                switch step {
+                case .history:
+                    HistoryPage(chat: chat, back: .back($steps), asked: $asked, problem: $problem)
+                }
             }
         }
         // A link in an answer asks first: the model wrote it, maybe from
@@ -82,7 +88,7 @@ struct AssistantPane: View {
                     text: String(localized: "添加一个，就能在这里问这台主机的事。")
                 ) {
                     ActionButton(String(localized: "添加模型服务…")) {
-                        model.sheet = .aiProvider(.new)
+                        model.assistantForms.open(ProviderForm(nil, assistant))
                     }
                 }
             } else {

@@ -11,28 +11,6 @@
         }
       }
     },
-    "%@ · %lld 台主机": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ · %lld host"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%@ · %lld hosts"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%@ · ShellRS %@ · 上次同步 %@": {
       "localizations": {
         "en": {
@@ -1209,16 +1187,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "The proxy port must be a number from 1 to 65535"
-          }
-        }
-      }
-    },
-    "代理类型": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Proxy type"
           }
         }
       }
@@ -2671,16 +2639,6 @@
         }
       }
     },
-    "在已开启同步的设备上打开「云同步」，点「显示配置码…」，复制配置码后在这里粘贴。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On a device that syncs, open “Cloud sync” and choose “Show setup code…”, then copy the setup code and paste it here."
-          }
-        }
-      }
-    },
     "在已开启同步的设备上打开「云同步」，点「显示配置码…」，把二维码放进取景框。": {
       "localizations": {
         "en": {
@@ -3181,16 +3139,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Deleted host"
-          }
-        }
-      }
-    },
-    "已复制公钥": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copied the public key"
           }
         }
       }
@@ -5489,16 +5437,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logs in once with the settings above, without saving the host."
-          }
-        }
-      }
-    },
-    "用配置码加入同步": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Join sync with a setup code"
           }
         }
       }
@@ -14327,6 +14265,278 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "拖动排序": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag to reorder"
+          }
+        }
+      }
+    },
+    "终端、终端标题栏和附加键一直是深色。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminals, their title bar and the extra keys are always dark."
+          }
+        }
+      }
+    },
+    "数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data"
+          }
+        }
+      }
+    },
+    "放弃修改？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard changes?"
+          }
+        }
+      }
+    },
+    "没保存的内容会丢失。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you haven’t saved will be lost."
+          }
+        }
+      }
+    },
+    "放弃": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard"
+          }
+        }
+      }
+    },
+    "继续编辑": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep editing"
+          }
+        }
+      }
+    },
+    "基本": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basics"
+          }
+        }
+      }
+    },
+    "粘贴配置码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste setup code"
+          }
+        }
+      }
+    },
+    "私钥内容": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private key text"
+          }
+        }
+      }
+    },
+    "密钥已生成，保存后生效。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key generated. It takes effect once saved."
+          }
+        }
+      }
+    },
+    "已保存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
+          }
+        }
+      }
+    },
+    "未保存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not saved"
+          }
+        }
+      }
+    },
+    "公钥": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Public key"
+          }
+        }
+      }
+    },
+    "删除凭据…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete credential…"
+          }
+        }
+      }
+    },
+    "在用它的主机 %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hosts using it %lld"
+          }
+        }
+      }
+    },
+    "密码 · 由 ShellRS 保存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Password · kept by ShellRS"
+          }
+        }
+      }
+    },
+    "私钥 · 由 ShellRS 保存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Private key · kept by ShellRS"
+          }
+        }
+      }
+    },
+    "SSH Agent · 只能在电脑上用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH agent · only on a computer"
+          }
+        }
+      }
+    },
+    "%lld 台": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld host"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld hosts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld 项": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tool"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tools"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings.credentials": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld credential"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld credentials"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个"
+          }
+        }
+      }
+    },
+    "把公钥加到主机上，才能用这把私钥登录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add the public key to a host to log in with this private key."
           }
         }
       }

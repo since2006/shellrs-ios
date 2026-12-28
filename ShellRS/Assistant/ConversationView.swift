@@ -435,7 +435,7 @@ private struct Now: View {
                     .textSelection(.enabled)
                 if keyRejected, let provider = chat.model?.provider {
                     ActionButton(String(localized: "编辑模型服务"), kind: .secondary) {
-                        model.sheet = .aiProvider(.edit(provider))
+                        model.assistantForms.open(ProviderForm(provider, model.assistant))
                     }
                 }
             case nil:

@@ -24,7 +24,7 @@ struct HostDetail: View {
                 .padding(.horizontal, Space.x32)
                 .padding(.top, back == nil ? Space.x12 : Space.x4)
                 .padding(.bottom, Space.x32)
-                .frame(maxWidth: 760)
+                .frame(maxWidth: detailWidth)
                 .frame(maxWidth: .infinity)
             }
             // Another host's is read from its top.

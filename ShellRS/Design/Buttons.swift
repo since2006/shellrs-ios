@@ -253,11 +253,3 @@ struct CheckMark: View {
             .accessibilityHidden(true)
     }
 }
-
-extension View {
-    /// The system's filled button in the accent, on the pages that are not
-    /// redrawn yet: its white words would be lost on the dark one's cyan.
-    func filledButton() -> some View {
-        buttonStyle(.borderedProminent).foregroundStyle(Palette.onAccent)
-    }
-}

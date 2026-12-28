@@ -20,8 +20,19 @@ struct SnippetsPane: View {
     @State private var asked: Asked?
 
     var body: some View {
+        let forms = model.snippetForms
+        ToolForms(slot: forms) {
+            SnippetPage(snippets: model.snippets, slot: forms, form: $0)
+        } tool: {
+            pane
+        }
+        .toast($refused, .warn)
+        .raises(.tool($asked, $problem))
+    }
+
+    private var pane: some View {
         let snippets = model.snippets
-        ToolPage(title: SideTool.snippets.title) {
+        return ToolPage(title: SideTool.snippets.title) {
             SearchButton(searching: $searching, query: $query)
             IconMenu(
                 icon: .plus, label: String(localized: "新建"),
@@ -46,8 +57,6 @@ struct SnippetsPane: View {
                 }
             }
         }
-        .toast($refused, .warn)
-        .raises(.tool($asked, $problem))
     }
 
     @ViewBuilder
@@ -77,9 +86,7 @@ struct SnippetsPane: View {
             [
                 MenuItem(String(localized: "新建片段"), .codeXml) { add(to: category.id) },
                 MenuItem(String(localized: "新建子分类"), .folderPlus) { addCategory(to: category.id) },
-                MenuItem(String(localized: "重命名分类"), .pencil) {
-                    model.sheet = .snippetCategory(.edit(category))
-                },
+                MenuItem(String(localized: "重命名分类"), .pencil) { edit(category) },
                 .rule,
                 MenuItem(String(localized: "删除分类"), .trash, danger: true) { delete(category) },
             ]
@@ -96,9 +103,7 @@ struct SnippetsPane: View {
             SwipeAction("删除", .trash, Palette.dangerFill) { delete(category) }
         }
         .swipeActions(edge: .leading) {
-            SwipeAction("编辑", .pencil, Palette.control) {
-                model.sheet = .snippetCategory(.edit(category))
-            }
+            SwipeAction("编辑", .pencil, Palette.control) { edit(category) }
         }
     }
 
@@ -124,7 +129,7 @@ struct SnippetsPane: View {
             SwipeAction("删除", .trash, Palette.dangerFill) { delete(snippet) }
         }
         .swipeActions(edge: .leading) {
-            SwipeAction("编辑", .pencil, Palette.control) { model.sheet = .snippet(.edit(snippet)) }
+            SwipeAction("编辑", .pencil, Palette.control) { edit(snippet) }
         }
     }
 
@@ -135,18 +140,26 @@ struct SnippetsPane: View {
             MenuItem(String(localized: "复制命令"), .copy) {
                 UIPasteboard.general.string = snippet.command
             },
-            MenuItem(String(localized: "编辑"), .pencil) { model.sheet = .snippet(.edit(snippet)) },
+            MenuItem(String(localized: "编辑"), .pencil) { edit(snippet) },
             .rule,
             MenuItem(String(localized: "删除"), .trash, danger: true) { delete(snippet) },
         ]
     }
 
     private func add(to category: UInt64?) {
-        model.sheet = .snippet(.new(category: category))
+        model.snippetForms.open(SnippetForm(model.snippets, .new(category: category)))
     }
 
     private func addCategory(to parent: UInt64?) {
-        model.sheet = .snippetCategory(.new(parent: parent))
+        model.snippetForms.open(CategoryForm(model.snippets, .new(parent: parent)))
+    }
+
+    private func edit(_ snippet: Snippet) {
+        model.snippetForms.open(SnippetForm(model.snippets, .edit(snippet)))
+    }
+
+    private func edit(_ category: SnippetCategory) {
+        model.snippetForms.open(CategoryForm(model.snippets, .edit(category)))
     }
 
     private func enter(_ snippet: Snippet, run: Bool) {

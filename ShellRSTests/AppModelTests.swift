@@ -221,20 +221,23 @@ struct AppModelTests {
         #expect(model.hostListRequest == .newHost)
         model.hostListRequest = nil
 
-        // The settings are a page too, not a sheet in the way.
+        // The settings are a page too, not something in the way.
         model.openSettings()
         #expect(model.tab == .settings)
-        #expect(model.sheet == nil)
         model.request(.search)
         #expect(model.tab == .hosts)
         #expect(model.hostListRequest == .search)
         model.hostListRequest = nil
 
-        // Not behind a sheet.
-        model.sheet = .host(.new(group: nil))
+        // Nor is a form, which stays as it is under another page.
+        let form = HostForm(model, .new(group: nil))
+        form.name = "unfinished"
+        model.hostListState.forms.open(form)
         model.openSettings()
-        #expect(model.tab == .hosts)
-        model.sheet = nil
+        #expect(model.tab == .settings)
+        #expect(model.hostListState.forms.form === form)
+        #expect(form.leaving == nil)
+        model.hostListState.forms.close()
 
         model.toggleSidebar()
         #expect(model.sidebarFull)
@@ -251,7 +254,6 @@ struct AppModelTests {
         model.hostListRequest = nil
         model.openSettings()
         #expect(model.tab == .settings)
-        #expect(model.sheet == nil)
 
         // Not under the terminal over a narrow window.
         model.tab = .hosts
@@ -467,7 +469,7 @@ struct AppModelTests {
         // A narrow window puts the terminal away first.
         #expect(!model.terminalPresented)
         #expect(model.tab == .settings)
-        #expect(model.settingsPath == [.assistant])
+        #expect(model.settingsRoute == .assistant)
 
         model.updateLayout(AppLayout(width: 1200, regular: true))
         model.show(a)
@@ -475,7 +477,7 @@ struct AppModelTests {
         #expect(model.terminalPresented)
         #expect(model.tab == .settings)
         #expect(!model.terminalShown)
-        #expect(model.settingsPath == [.assistant])
+        #expect(model.settingsRoute == .assistant)
     }
 
     @Test func closingATerminalEndsItsConversation() async throws {
@@ -491,15 +493,15 @@ struct AppModelTests {
         model.updateLayout(AppLayout(width: 1200, regular: true))
         model.reviewSync()
         #expect(model.tab == .settings)
-        #expect(model.sheet == nil)
-        #expect(model.settingsPath == [.sync])
+        #expect(model.settingsRoute == .sync)
+        #expect(model.sync.reviewRequested)
 
         model.tab = .status
-        model.settingsPath = []
+        model.settingsRoute = nil
         model.updateLayout(.compact)
         model.reviewSync()
         #expect(model.tab == .settings)
-        #expect(model.settingsPath == [.sync])
+        #expect(model.settingsRoute == .sync)
     }
 
     @Test func aWideWindowOpensOnItsTerminalsAndShowsOneThere() async throws {
@@ -575,18 +577,18 @@ struct AppModelTests {
         model.tab = .credentials
         model.updateLayout(.compact)
         #expect(model.tab == .settings)
-        #expect(model.settingsPath == [.credentials])
+        #expect(model.settingsRoute == .credentials)
         model.updateLayout(AppLayout(width: 1200, regular: true))
         #expect(model.tab == .credentials)
-        #expect(model.settingsPath.isEmpty)
+        #expect(model.settingsRoute == nil)
 
         // Sync stays where it was.
         model.tab = .settings
-        model.settingsPath = [.sync]
+        model.settingsRoute = .sync
         model.updateLayout(.compact)
         model.updateLayout(AppLayout(width: 1200, regular: true))
         #expect(model.tab == .settings)
-        #expect(model.settingsPath == [.sync])
+        #expect(model.settingsRoute == .sync)
     }
 
     @Test func foldingKeepsSelectionSurfaceAndFilesWhileChangingPresentation() async throws {
@@ -633,28 +635,25 @@ struct AppModelTests {
         #expect(!model.canPresent)
     }
 
-    @Test func sheetsSearchAndSettingsRoutesSurviveAChangeOfShell() {
+    @Test func formsSearchAndSettingsRoutesSurviveAChangeOfShell() {
         model.hostListState.query = "production"
         model.hostListState.foldedInSearch = [42]
         model.credentialListState.query = "deploy"
-        model.sheet = .host(.new(group: 42))
-        let sheetID = model.sheet?.id
+        let form = HostForm(model, .new(group: 42))
+        model.hostListState.forms.open(form)
         model.updateLayout(AppLayout(width: 900, regular: true))
         model.updateLayout(.compact)
-        #expect(model.sheet?.id == sheetID)
+        #expect(model.hostListState.forms.form === form)
         #expect(model.hostListState.query == "production")
         #expect(model.hostListState.foldedInSearch == [42])
         #expect(model.credentialListState.query == "deploy")
-        model.sheet = nil
-        #expect(model.sheet == nil)
 
         model.tab = .settings
-        model.settingsPath = [.sync]
+        model.settingsRoute = .sync
         model.updateLayout(AppLayout(width: 900, regular: true))
         #expect(model.tab == .settings)
-        #expect(model.sheet == nil)
         model.updateLayout(.compact)
         #expect(model.tab == .settings)
-        #expect(model.settingsPath == [.sync])
+        #expect(model.settingsRoute == .sync)
     }
 }

@@ -12,38 +12,17 @@ struct HostListView: View {
     @Environment(\.wideWindow) private var wide
 
     var body: some View {
-        let state = model.hostListState
-        let picked = wide ? state.chosen.flatMap(model.hosts.host) : nil
-        // Beside the list there is always one, while there are any: the one
-        // connected to last.
-        let listWidth = wide ? model.listBesideDetail : nil
-        let beside =
-            listWidth != nil
-            ? picked ?? model.hosts.recent.first ?? model.hosts.hosts.first : nil
-        let over = beside == nil ? picked : nil
-        NavigationStack {
-            HStack(spacing: 0) {
-                HostColumn(shown: beside?.id, actions: actions)
-                    .frame(maxWidth: beside == nil ? CGFloat.infinity : listWidth.map { CGFloat($0) })
-                if let beside {
-                    Palette.line
-                        .frame(width: AppLayout.divider)
-                        .ignoresSafeArea()
-                    HostDetail(host: beside, actions: actions)
+        let forms = model.hostListState.forms
+        Group {
+            if wide {
+                columns
+            } else {
+                PageStack(path: forms.path, slot: forms) {
+                    HostColumn(shown: nil, actions: actions)
+                } page: { _ in
+                    OpenPage(slot: forms) { form(of: $0, .page) }
                 }
             }
-            // Under the details that take its place it stays as it was.
-            .opacity(over == nil ? 1 : 0)
-            .allowsHitTesting(over == nil)
-            .accessibilityHidden(over != nil)
-            .overlay {
-                if let over {
-                    HostDetail(host: over, actions: actions) { state.chosen = nil }
-                }
-            }
-            .tabBar()
-            .background(Palette.bg)
-            .toolbar(.hidden, for: .navigationBar)
         }
         // ⌘N and ⌘⇧N, once the page is shown; ⌘K is the column's.
         .onChange(of: model.hostListRequest, initial: true) { _, request in
@@ -60,8 +39,47 @@ struct HostListView: View {
         }
     }
 
+    /// The list with what is chosen in it, or the form open for it.
+    private var columns: some View {
+        let state = model.hostListState
+        let picked = state.chosen.flatMap(model.hosts.host)
+        let width = model.listBesideDetail
+        // Beside the list there is always one, while there are any: the one
+        // connected to last. In its place only what was chosen, with the way
+        // back to it.
+        let shown =
+            width == nil ? picked : picked ?? model.hosts.recent.first ?? model.hosts.hosts.first
+        let open = state.forms.form
+        // What a form is open for is the one marked, a new host none.
+        let marked = open == nil ? shown : (open as? HostForm)?.host
+        return ListAndDetail(beside: width) {
+            HostColumn(shown: width == nil ? nil : marked?.id, actions: actions)
+        } detail: {
+            if let open {
+                form(of: open, .pane).id(ObjectIdentifier(open))
+            } else if let shown {
+                HostDetail(
+                    host: shown, actions: actions, back: width == nil ? { state.chosen = nil } : nil)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func form(of form: OpenForm, _ place: FormPlace) -> some View {
+        let state = model.hostListState
+        switch form {
+        case let form as HostForm:
+            HostEditor(slot: state.forms, form: form, place: place) { state.chosen = $0 }
+        case let form as GroupForm:
+            GroupEditor(slot: state.forms, form: form, place: place)
+        default:
+            EmptyView()
+        }
+    }
+
     private var actions: HostActions {
         let state = model.hostListState
+        let forms = state.forms
         let connect = { (host: Host) in
             do {
                 try model.openTerminal(on: host)
@@ -72,18 +90,18 @@ struct HostListView: View {
         return HostActions(
             open: { host in
                 if wide {
-                    state.chosen = host.id
+                    forms.leave { state.chosen = host.id }
                 } else {
                     connect(host)
                 }
             },
             connect: connect,
-            edit: { model.sheet = .host(.edit($0)) },
+            edit: { forms.open(HostForm(model, .edit($0))) },
             duplicate: { host in
                 do {
                     let copy = try model.hosts.duplicate(host)
                     if wide {
-                        state.chosen = copy
+                        forms.leave { state.chosen = copy }
                     }
                 } catch {
                     state.failure = Describe.store(error)
@@ -98,9 +116,9 @@ struct HostListView: View {
                     state.deleting = model.hosts.group(id).map { .group($0, dependents) }
                 }
             },
-            newHost: { model.sheet = .host(.new(group: $0)) },
-            newGroup: { model.sheet = .group(.new(parent: $0)) },
-            editGroup: { model.sheet = .group(.edit($0)) }
+            newHost: { forms.open(HostForm(model, .new(group: $0))) },
+            newGroup: { forms.open(GroupForm(model, .new(parent: $0))) },
+            editGroup: { forms.open(GroupForm(model, .edit($0))) }
         )
     }
 }
@@ -169,13 +187,23 @@ private struct HostColumn: View {
                 return
             }
             model.hostListRequest = nil
-            state.sorting = false
-            if model.listBesideDetail == nil {
-                state.chosen = nil
+            // A form over the list goes first; what is in its place, with it.
+            let under = model.listBesideDetail == nil
+            let slides = under && state.forms.form != nil
+            let find = {
+                state.sorting = false
+                if under { state.chosen = nil }
+                Task {
+                    // Not before the field is there to take it.
+                    try? await Task.sleep(for: .milliseconds(slides ? 500 : 0))
+                    finding = true
+                }
             }
-            // Not before the field is there to take it.
-            await Task.yield()
-            finding = true
+            if under {
+                state.forms.leave { find() }
+            } else {
+                find()
+            }
         }
     }
 
@@ -342,28 +370,6 @@ enum HostDeletion {
     }
 }
 
-/// A host on the pages that are not redrawn yet: its mark, name and where
-/// it is.
-struct HostRow: View {
-    let host: Host
-
-    var body: some View {
-        HStack(spacing: 12) {
-            HostMark(host: host)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(host.title)
-                    .font(.body)
-                    .lineLimit(1)
-                Text(host.isSsh ? host.subtitle : "Telnet · \(host.subtitle)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-        }
-        .padding(.vertical, 2)
-    }
-}
-
 /// What the hosts ask and say over the whole window.
 struct HostListPrompts: ViewModifier {
     @Environment(AppModel.self) private var model
@@ -374,21 +380,13 @@ struct HostListPrompts: ViewModifier {
         let hosts = model.hosts
         content
             .asks(state.deleting.map(question))
-            .alert(
-                "出错了",
-                isPresented: Binding(
-                    get: { state.failure != nil || hosts.problem != nil },
-                    set: {
-                        if !$0 {
-                            state.failure = nil
-                            hosts.problem = nil
-                        }
-                    })
-            ) {
-                Button("好") {}
-            } message: {
-                Text(state.failure ?? hosts.problem ?? "")
-            }
+            .asks(
+                (state.failure ?? hosts.problem).map { reason in
+                    .problem(String(localized: "出错了"), reason) {
+                        state.failure = nil
+                        hosts.problem = nil
+                    }
+                })
     }
 
     private func question(_ deletion: HostDeletion) -> Question {

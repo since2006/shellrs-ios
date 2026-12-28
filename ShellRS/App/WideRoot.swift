@@ -48,9 +48,7 @@ struct WideRoot: View {
         case .terminals:
             TerminalWorkspace()
         case .credentials:
-            NavigationStack {
-                CredentialList()
-            }
+            CredentialsPage()
         case .settings:
             SettingsView()
         }

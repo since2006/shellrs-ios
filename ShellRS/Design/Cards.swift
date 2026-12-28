@@ -105,20 +105,36 @@ struct SwitchRow: View {
 /// Something a card's row does: in the accent, or red for what deletes.
 struct ActionRow: View {
     let label: String
+    var icon: Lucide?
     var danger = false
+    /// It is at it: it turns at the row's end.
+    var busy = false
     let action: () -> Void
 
-    init(_ label: String, danger: Bool = false, action: @escaping () -> Void) {
+    init(
+        _ label: String, icon: Lucide? = nil, danger: Bool = false, busy: Bool = false,
+        action: @escaping () -> Void
+    ) {
         self.label = label
+        self.icon = icon
         self.danger = danger
+        self.busy = busy
         self.action = action
     }
 
     var body: some View {
+        let color = danger ? Palette.danger : Palette.accent
         PressRow(action: action) {
+            if let icon {
+                LucideIcon(icon, color: color)
+            }
             Text(label)
-                .type(.body, danger ? Palette.danger : Palette.accent)
+                .type(.body, color)
+                .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            if busy {
+                ProgressView().tint(Palette.accent)
+            }
         }
     }
 }
@@ -128,6 +144,7 @@ struct ActionRow: View {
 struct PressRow<Content: View>: View {
     let action: () -> Void
     @ViewBuilder let content: Content
+    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         Button(action: action) {
@@ -135,6 +152,7 @@ struct PressRow<Content: View>: View {
                 .padding(.horizontal, Space.x16)
                 .padding(.vertical, Space.x8)
                 .frame(maxWidth: .infinity, minHeight: Dimens.rowSetting)
+                .opacity(enabled ? 1 : Opacity.disabled)
         }
         .buttonStyle(PressStyle(radius: 0))
     }
@@ -142,7 +160,7 @@ struct PressRow<Content: View>: View {
 
 extension View {
     @ViewBuilder
-    fileprivate func selectable(_ on: Bool) -> some View {
+    func selectable(_ on: Bool) -> some View {
         if on {
             textSelection(.enabled)
         } else {

@@ -134,6 +134,8 @@ extension Lucide {
         "M 22 17 C 22 18.105 21.105 19 20 19 L 6.828 19 C 6.298 19 5.789 19.211 5.414 19.586 L 3.212 21.788 C 3.009 21.991 2.704 22.052 2.438 21.942 C 2.173 21.832 2 21.573 2 21.286 L 2 5 C 2 3.895 2.895 3 4 3 L 20 3 C 21.105 3 22 3.895 22 5 Z M 12 8 L 12 14 M 9 11 L 15 11")
     static let messageSquare = Lucide(
         "M 22 17 C 22 18.105 21.105 19 20 19 L 6.828 19 C 6.298 19 5.789 19.211 5.414 19.586 L 3.212 21.788 C 3.009 21.991 2.704 22.052 2.438 21.942 C 2.173 21.832 2 21.573 2 21.286 L 2 5 C 2 3.895 2.895 3 4 3 L 20 3 C 21.105 3 22 3.895 22 5 Z")
+    static let minus = Lucide(
+        "M 5 12 L 19 12")
     static let network = Lucide(
         "M 17 16 L 21 16 C 21.552 16 22 16.448 22 17 L 22 21 C 22 21.552 21.552 22 21 22 L 17 22 C 16.448 22 16 21.552 16 21 L 16 17 C 16 16.448 16.448 16 17 16 Z M 3 16 L 7 16 C 7.552 16 8 16.448 8 17 L 8 21 C 8 21.552 7.552 22 7 22 L 3 22 C 2.448 22 2 21.552 2 21 L 2 17 C 2 16.448 2.448 16 3 16 Z M 10 2 L 14 2 C 14.552 2 15 2.448 15 3 L 15 7 C 15 7.552 14.552 8 14 8 L 10 8 C 9.448 8 9 7.552 9 7 L 9 3 C 9 2.448 9.448 2 10 2 Z M 5 16 L 5 13 C 5 12.448 5.448 12 6 12 L 18 12 C 18.552 12 19 12.448 19 13 L 19 16 M 12 12 L 12 8")
     static let panelBottom = Lucide(
@@ -267,6 +269,7 @@ extension Lucide {
         ("memory-stick", memoryStick),
         ("message-square-plus", messageSquarePlus),
         ("message-square", messageSquare),
+        ("minus", minus),
         ("network", network),
         ("panel-bottom", panelBottom),
         ("panel-left-close", panelLeftClose),

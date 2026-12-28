@@ -103,7 +103,6 @@ struct ServerTests {
         for _ in 0..<5 {
             model.updateLayout(AppLayout(width: 900, regular: true))
             model.updateLayout(.compact)
-            model.sheet = nil  // A presentation update is not a cancel button.
             #expect(session.prompt?.id == keyPrompt)
             #expect(session.state == .connecting)
         }

@@ -3,134 +3,76 @@ import CoreImage.CIFilterBuiltins
 import ShellRSCore
 import SwiftUI
 
-/// 同步配置码: this sync's setup code as a QR code another device scans,
-/// and as text to copy or share. The code holds where sync goes and the
-/// login to it, sealed with the sync password, which the other device
-/// asks for.
-struct SyncCodeShowView: View {
-    let sync: SyncModel
-    let close: () -> Void
-
-    /// What the page shows.
-    enum Shown {
-        /// The code is being made: the place is read once for it.
-        case making
-        case made(String)
-        case failed(String)
-    }
-
-    @State private var shown: Shown
+/// 同步配置码: this sync's setup code as a QR code another device scans, and
+/// to copy or share. The code holds where sync goes and the login to it,
+/// sealed with the sync password, which the other device asks for.
+struct SyncCodePage: View {
+    let slot: FormSlot
+    let form: SyncCodeForm
+    let place: FormPlace
     @State private var copied = false
 
-    /// `shown` is what the page starts with: a code made already is shown
-    /// as it is, without the place being read for another.
-    init(sync: SyncModel, shown: Shown = .making, close: @escaping () -> Void) {
-        self.sync = sync
-        self.close = close
-        _shown = State(initialValue: shown)
-    }
-
     var body: some View {
-        Form {
-            switch shown {
-            case .making:
-                Section {
-                    HStack(spacing: 12) {
-                        ProgressView()
-                        Text("正在生成配置码…")
-                            .foregroundStyle(.secondary)
-                    }
+        FormPage(slot, form, place, String(localized: "同步配置码")) {
+            FormSection {
+                if let code = form.code {
+                    made(code)
+                } else if let problem = form.problem {
+                    Notice(String(localized: "未能生成配置码：\(problem)"), .bad, copies: true)
+                    ActionButton(
+                        String(localized: "重试"), kind: .secondary, wide: true, action: form.make)
+                } else {
+                    DoingLine(text: String(localized: "正在生成配置码…"))
                 }
-            case .failed(let reason):
-                Section {
-                    Label {
-                        Text("未能生成配置码：\(reason)")
-                    } icon: {
-                        Image(systemName: "xmark.octagon.fill")
-                            .foregroundStyle(.red)
-                    }
-                    Button("重试") {
-                        Task { await make() }
-                    }
-                }
-            case .made(let code):
-                made(code)
-            }
-        }
-        .navigationTitle("同步配置码")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("完成") {
-                    close()
-                }
-            }
-        }
-        .task {
-            if case .making = shown {
-                await make()
             }
         }
     }
 
     @ViewBuilder
     private func made(_ code: String) -> some View {
-        Section {
-            if let image = QRCode.image(of: code) {
-                QRCodeView(image: image)
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-                    .accessibilityLabel(Text("配置码的二维码"))
-            }
-        } footer: {
-            Text("在另一台设备上扫描这个二维码，或者粘贴配置码，再输入同步密码。")
+        if let image = QRCode.image(of: code) {
+            // On white with the blank border a reader needs, in every
+            // appearance: the colors are the data a camera reads.
+            Image(uiImage: image)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .padding(Space.x16)
+                .background(
+                    Color.white, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous)
+                )
+                .frame(maxWidth: 280)
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(Text("配置码的二维码"))
         }
-        Section {
-            Text(verbatim: code)
-                .font(.system(.caption2, design: .monospaced))
-                .lineLimit(3)
-                .truncationMode(.middle)
-                .foregroundStyle(.secondary)
-            Button(
+        Text("在另一台设备上扫描这个二维码，或者粘贴配置码，再输入同步密码。")
+            .type(.body, Palette.textSoft)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+        HStack(spacing: Space.x12) {
+            ShareLink(item: code) {
+                HStack(spacing: Space.x8) {
+                    LucideIcon(
+                        .share, size: 18, color: Palette.text, weight: Lucide.Weight.strong)
+                    Text("分享").type(.button)
+                }
+                .padding(.horizontal, Space.x12)
+                .frame(maxWidth: .infinity, minHeight: Dimens.touch)
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                        .strokeBorder(Palette.line)
+                }
+            }
+            .buttonStyle(PressStyle(resting: Palette.chrome))
+            ActionButton(
                 copied ? String(localized: "已复制配置码") : String(localized: "复制配置码"),
-                systemImage: "doc.on.doc"
+                icon: copied ? .check : .copy, wide: true
             ) {
                 UIPasteboard.general.string = code
                 copied = true
             }
-            ShareLink(item: code) {
-                Label("分享", systemImage: "square.and.arrow.up")
-            }
-        } footer: {
-            Label("配置码里有同步位置的地址和登录密钥，已用同步密码加密。不要发到公开的地方。", systemImage: "exclamationmark.triangle")
-                .foregroundStyle(.orange)
         }
-    }
-
-    private func make() async {
-        shown = .making
-        copied = false
-        do {
-            shown = .made(try await sync.setupCode())
-        } catch {
-            shown = .failed(Describe.sync(error))
-        }
-    }
-}
-
-/// A QR code on white with the blank border a reader needs, in every
-/// appearance: the colors are the data a camera reads.
-private struct QRCodeView: View {
-    let image: UIImage
-
-    var body: some View {
-        Image(uiImage: image)
-            .interpolation(.none)
-            .resizable()
-            .scaledToFit()
-            .padding(16)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 12))
-            .frame(maxWidth: 300)
+        Notice(String(localized: "配置码里有同步位置的地址和登录密钥，已用同步密码加密。不要发到公开的地方。"), .warn)
     }
 }
 

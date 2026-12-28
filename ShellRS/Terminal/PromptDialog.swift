@@ -3,13 +3,18 @@ import SwiftUI
 
 extension View {
     /// Asks what a login does, over itself, while there is a `prompt`; `login`
-    /// is who logs in where. `dark` over a terminal, as that is.
+    /// is who logs in where. `dark` over a terminal, as that is; from a part
+    /// of a window it is asked `over` all of it.
     func asksLogin(
-        _ prompt: Prompt?, _ login: String, dark: Bool = false, answer: @escaping (PromptReply) -> Void
+        _ prompt: Prompt?, _ login: String, dark: Bool = false, over: Bool = false,
+        answer: @escaping (PromptReply) -> Void
     ) -> some View {
-        overlay {
+        raises(
+            over ? prompt.map { PromptDialog(prompt: $0, login: login, answer: answer).id($0.id) } : nil
+        )
+        .overlay {
             ZStack {
-                if let prompt {
+                if let prompt, !over {
                     PromptDialog(prompt: prompt, login: login, answer: answer)
                         .id(prompt.id)
                         .transition(.opacity)
@@ -126,7 +131,7 @@ private struct PromptDialog: View {
         let last = index == answers.count - 1
         return FormField(
             label: label, text: $answers[index], kind: kind, error: error,
-            submit: last ? .go : .next,
+            content: kind == .secret ? .password : nil, submit: last ? .go : .next,
             done: { last ? submit() : (focused = index + 1) },
             place: .init(focus: $focused, index: index))
     }

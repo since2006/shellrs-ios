@@ -8,7 +8,7 @@ import UIKit
 @MainActor
 @Suite(.serialized)
 struct PresentationContinuityTests {
-    @Test func anEditorAndItsTypedTextSurviveReplacingTheLayoutBranch() async throws {
+    @Test func aFormAndItsTypedTextSurviveReplacingTheLayoutBranch() async throws {
         let test = try TestCore()
         let model = AppModel(core: test.core, deviceName: "Duo")
         let size = WindowSize()
@@ -18,29 +18,25 @@ struct PresentationContinuityTests {
         window.rootViewController = controller
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
-        model.sheet = .host(.new(group: nil))
-        try await waitUntil("the editor appears") {
-            controller.presentedViewController != nil
+        let form = HostForm(model, .new(group: nil))
+        model.hostListState.forms.open(form)
+        try await waitUntil("the form's fields appear") {
+            !fields(in: controller.view).isEmpty
         }
-        let editor = try #require(controller.presentedViewController)
-        try await waitUntil("the editor's fields appear") {
-            !fields(in: editor.view).isEmpty
-        }
-        let field = try #require(fields(in: editor.view).first)
+        let field = try #require(fields(in: controller.view).first)
         field.becomeFirstResponder()
         field.text = "unfinished-host-name"
         field.sendActions(for: .editingChanged)
+        try await waitUntil("the form has it") { form.name == "unfinished-host-name" }
 
+        let shown = { self.fields(in: controller.view).contains { $0.text == "unfinished-host-name" } }
         size.width = 900
-        try await waitUntil("the wide shell replaces the compact one") { model.isWide }
-        #expect(controller.presentedViewController === editor)
-        #expect(fields(in: editor.view).contains { $0 === field })
-        #expect(field.text == "unfinished-host-name")
+        try await waitUntil("the wide shell shows it beside the hosts") { model.isWide && shown() }
+        #expect(model.hostListState.forms.form === form)
         size.width = 350
-        try await waitUntil("the compact shell returns") { !model.isWide }
-        #expect(controller.presentedViewController === editor)
-        #expect(field.text == "unfinished-host-name")
-        model.sheet = nil
+        try await waitUntil("the compact shell shows it again") { !model.isWide && shown() }
+        #expect(model.hostListState.forms.form === form)
+        model.hostListState.forms.close()
     }
 
     private func fields(in view: UIView) -> [UITextField] {

@@ -226,18 +226,25 @@ struct ScrollEdge: View {
 extension View {
     /// Keeps the swipe from the screen's edge back to the page under, which a
     /// stack drops along with the system's navigation bar. On the stack's
-    /// first page, which is there as long as it is.
-    func swipesBack() -> some View {
-        background(SwipesBack().frame(width: 0, height: 0).accessibilityHidden(true))
+    /// first page, which is there as long as it is. A form in `slot` that
+    /// would lose something is asked for instead.
+    func swipesBack(_ slot: FormSlot? = nil) -> some View {
+        background(SwipesBack(slot: slot).frame(width: 0, height: 0).accessibilityHidden(true))
     }
 }
 
 private struct SwipesBack: UIViewControllerRepresentable {
+    let slot: FormSlot?
+
     func makeUIViewController(context: Context) -> Asked { Asked() }
 
-    func updateUIViewController(_ asked: Asked, context: Context) {}
+    func updateUIViewController(_ asked: Asked, context: Context) {
+        asked.slot = slot
+    }
 
     final class Asked: UIViewController, UIGestureRecognizerDelegate {
+        var slot: FormSlot?
+
         override func viewIsAppearing(_ animated: Bool) {
             super.viewIsAppearing(animated)
             navigationController?.interactivePopGestureRecognizer?.delegate = self
@@ -245,7 +252,12 @@ private struct SwipesBack: UIViewControllerRepresentable {
 
         func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
             // The first page has none under it: the stack would hang.
-            (navigationController?.viewControllers.count ?? 0) > 1
+            guard (navigationController?.viewControllers.count ?? 0) > 1 else { return false }
+            if let slot, !slot.goesWithASwipe {
+                slot.back()
+                return false
+            }
+            return true
         }
     }
 }
