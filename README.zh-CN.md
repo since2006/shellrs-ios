@@ -45,7 +45,7 @@ ShellRS for iOS 是跨平台 SSH 客户端 [ShellRS](https://github.com/since200
 **服务器状态**
 
 - 在主机里打开「在状态页面中显示」，就能实时查看它的 CPU、内存、磁盘、网络和负载。iPhone 上每台服务器一张卡片，iPad 上卡片排成网格。
-- 点圆环可以翻面：CPU 翻到 1、5、15 分钟负载，内存翻到交换空间，磁盘翻到 I/O 繁忙程度。
+- 点一下圆环，所有圆环一起翻面：CPU 翻到 1、5、15 分钟负载，内存翻到交换空间，磁盘翻到 I/O 繁忙程度。
 - 点卡片看详情：每个核、负载、内存和交换空间、每块网卡和 TCP 连接数、每个挂载点和每块盘的读写、失败的 systemd 服务、系统信息。
 - 进程是一张表，可以按 CPU 或内存排序。
 - 服务器上不用装任何东西：经 SSH 执行一条只读的 shell 命令，读 `/proc`、`df` 和 `systemctl`。只支持 Linux 主机。只在看「状态」页时连接，App 进后台就断开。
@@ -60,14 +60,14 @@ ShellRS for iOS 是跨平台 SSH 客户端 [ShellRS](https://github.com/since200
 **文件（SFTP）**
 
 - 开在终端自己的连接上，不用再登录一次，在堡垒机后面尤其省事。
-- 浏览、新建文件夹、重命名、删除；文件简介里有大小、修改时间、权限和所有者。
+- 浏览、新建文件夹、重命名、删除；点文件看详情，里面有大小、修改时间、权限和所有者。
 - 从「文件」App 选取或直接拖进来上传。下载放在「文件」App 的「我的 iPhone › ShellRS」里，按主机和服务器上的完整路径存放。
 - 用快速查看预览。
 - 传输一次一批，排队进行，可以停止、继续或取消。连接断开时传到一半的批次，终端重连后接着传。
 
 **AI 助手**
 
-- 在终端旁边：iPhone 上盖在终端上，宽窗口里在终端右边。问这台主机的事，它能读终端，在同一个连接上另开通道执行命令、读取文件。
+- 在终端旁边：iPhone 上从终端下面拉起来，宽窗口里在终端右边。问这台主机的事，它能读终端，在同一个连接上另开通道执行命令、读取文件。
 - 先问不问由你选：每条命令都问、只问危险的，或者都不问。命令也可以插入终端，由你自己执行。
 - 回答用 Markdown 显示，代码可以复制，链接打开前先问。对话保存在本机，每个对话可以单独选模型和批准方式。
 - 用你自己的模型服务：OpenAI、Anthropic，或兼容它们的服务（DeepSeek、你网络里的 Ollama 等）。模型服务会同步到你的其他设备，API Key 存在钥匙串里。
@@ -75,7 +75,7 @@ ShellRS for iOS 是跨平台 SSH 客户端 [ShellRS](https://github.com/since200
 
 **终端旁的工具**
 
-- 和电脑版右侧栏一样，都走终端自己的连接，不用再登录：iPhone 上在终端的「工具」菜单里，宽窗口里在终端右边、上面一排图标切换。
+- 和电脑版右侧栏一样，都走终端自己的连接，不用再登录：iPhone 上点终端顶部的「工具」，从终端下面拉起来；宽窗口里在终端右边、上面一排图标切换。
 - 命令片段：保存常用命令，点一下输入或执行，和电脑版一起同步。历史命令：主机上 bash、zsh、fish 的历史，可以搜索。
 - tmux：新建、连接、退出、重命名和结束会话。手机断线后会话继续运行，重连再接着用。
 - Docker：按 Compose 项目看容器，启动、停止、重启、删除，看详情和日志；还有卷、镜像和网络。
@@ -90,7 +90,7 @@ ShellRS for iOS 是跨平台 SSH 客户端 [ShellRS](https://github.com/since200
 
 **iPad 与 iPhone Duo**
 
-- 宽窗口里左边是侧栏菜单（状态、主机、终端、凭据、设置），右边显示选中的页面。较窄的窗口（iPhone、窄的分屏）用标签页。
+- 宽窗口里左边是侧栏菜单（状态、主机、终端、凭据、设置），右边显示选中的页面，侧栏可以收成一排图标。主机详情在主机列表旁边，直接在那里编辑。较窄的窗口（iPhone、窄的分屏）用标签页。
 - 终端和它的文件、AI 助手或其他工具左右并排。
 - iPhone Duo 的内屏用宽布局，终端避开折痕和摄像头。
 - 折叠、展开和调整窗口大小时，会话、当前页面和没填完的表单都会保留。
@@ -113,18 +113,18 @@ ShellRS for iOS 是跨平台 SSH 客户端 [ShellRS](https://github.com/since200
 <p align="center">
   <img src="docs/screenshots/iphone-hosts.png" width="30%" alt="iPhone「主机」页：最近连接，下面是「生产环境」分组和其中的主机">&nbsp;
   <img src="docs/screenshots/iphone-status.png" width="30%" alt="iPhone「状态」页：每台服务器一张卡片，有 CPU、内存、磁盘圆环和网速、负载">&nbsp;
-  <img src="docs/screenshots/iphone-terminal.png" width="30%" alt="iPhone 终端：彩色的健康检查、目录列表和部署状态"><br>
-  <em>iPhone：分组的主机、服务器实时状态和终端</em>
+  <img src="docs/screenshots/iphone-terminal.png" width="30%" alt="iPhone 终端：彩色的 git log、部署检查和目录列表，下面是附加键和键盘"><br>
+  <em>iPhone：分组的主机、服务器实时状态和带附加键的终端</em>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/ipad-terminal.png" alt="iPad：侧栏菜单选中「终端」，右侧终端里是健康检查和 docker compose ps 的输出"><br>
-  <em>iPad：侧栏菜单旁的大屏终端</em>
+  <img src="docs/screenshots/ipad-terminal.png" alt="iPad：侧栏菜单选中「终端」，终端里是 git log、部署检查和 compose.yaml，旁边是同一台主机的 SFTP 文件"><br>
+  <em>iPad：终端在侧栏菜单旁边，文件在终端旁边</em>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/duo-files.png" alt="展开的 iPhone Duo：折痕一侧是终端，另一侧是同一台主机的 SFTP 文件"><br>
-  <em>iPhone Duo：折痕一侧是终端，另一侧是它的文件</em>
+  <img src="docs/screenshots/ipad-assistant.png" alt="iPad：左边是终端，右边是 AI 助手，它在主机上跑了两条 grep 查日志，用 Markdown 回答支付回调还失不失败，附一条可以复制的命令"><br>
+  <em>iPad：AI 助手在终端旁边，在主机上执行命令来回答</em>
 </p>
 
 ## 下载

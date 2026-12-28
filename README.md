@@ -45,7 +45,7 @@ Every feature is free. The app shows a few ads, and a one-time in-app purchase r
 **Status**
 
 - Turn on "Show on Status" for a host to watch its CPU, memory, disk, network and load, live. On iPhone each server is a card; on iPad the cards form a grid.
-- Tap a ring to flip it: CPU to the 1, 5 and 15 minute load, memory to swap, disk to I/O busy time.
+- Tap a ring to flip them all: CPU to the 1, 5 and 15 minute load, memory to swap, disk to I/O busy time.
 - Tap a card for the details: every core, load averages, memory and swap, each network interface and TCP connections, each mount and disk's I/O, failed systemd services and system information.
 - Processes in a table, sorted by CPU or memory.
 - Nothing to install on the server: one read-only shell command over SSH reads `/proc`, `df` and `systemctl`. Linux hosts only. Status connects only while you look at it, and disconnects when the app goes to the background.
@@ -60,14 +60,14 @@ Every feature is free. The app shows a few ads, and a one-time in-app purchase r
 **Files (SFTP)**
 
 - Opens on the terminal's own connection, so there's no second login, which helps behind a bastion host.
-- Browse, create folders, rename and delete. A file's info shows its size, modified time, permissions and owner.
+- Browse, create folders, rename and delete. Tap a file for its details: size, modified time, permissions and owner.
 - Upload from the Files app or by drag and drop. Downloads go to Files › On My iPhone › ShellRS, sorted by host and full server path.
 - Preview with Quick Look.
 - Transfers queue up one batch at a time; stop, resume or cancel them. A batch cut off by a dropped connection carries on after the terminal reconnects.
 
 **AI assistant**
 
-- Beside the terminal: over it on an iPhone, on its right in a wide window. Ask about the host; the assistant reads the terminal, runs commands on a channel of its own on the same connection, and reads files.
+- Beside the terminal: pulled up from below it on an iPhone, on its right in a wide window. Ask about the host; the assistant reads the terminal, runs commands on a channel of its own on the same connection, and reads files.
 - You choose how it asks first: before every command, only before dangerous ones, or never. A command can also be inserted into the terminal for you to run.
 - Answers in Markdown, with code to copy; a link asks before it opens. Conversations are kept on the device, each with its own model and approval.
 - Bring your own model service: OpenAI, Anthropic, or one compatible with either (DeepSeek, Ollama on your own network…). Model services sync with your other devices; their API keys go into the keychain.
@@ -75,7 +75,7 @@ Every feature is free. The app shows a few ads, and a one-time in-app purchase r
 
 **Tools beside the terminal**
 
-- The desktop's right sidebar, on the terminal's own connection with no second login: in the terminal's Tools menu on iPhone, to the right of the terminal in wide windows, with a row of icons to switch.
+- The desktop's right sidebar, on the terminal's own connection with no second login: tap Tools at the top of the terminal on iPhone and they come up from below it; to the right of the terminal in wide windows, with a row of icons to switch.
 - Command snippets: keep the commands you use, tap one to type or run it, synced with the desktop. Command history: what bash, zsh or fish kept on the host, with search.
 - tmux: start, attach, detach, rename and end sessions. They run on when your phone drops off, ready to pick up again.
 - Docker: containers by Compose project, to start, stop, restart or delete, with details and logs; volumes, images and networks too.
@@ -90,7 +90,7 @@ Every feature is free. The app shows a few ads, and a one-time in-app purchase r
 
 **iPad and iPhone Duo**
 
-- In a wide window, a sidebar menu (Status, Hosts, Terminals, Credentials, Settings) with the selected page beside it. Narrower windows, such as iPhone or a narrow Split View, use tabs.
+- In a wide window, a sidebar menu (Status, Hosts, Terminals, Credentials, Settings) with the selected page beside it; the sidebar folds to a strip of icons. A host opens beside the list and is edited right there. Narrower windows, such as iPhone or a narrow Split View, use tabs.
 - The terminal with its files, the AI assistant or another tool beside it.
 - On iPhone Duo, the inner screen gets the wide layout, and the terminal keeps clear of the fold and the cameras.
 - Folding, unfolding and resizing keep your sessions, the current page and any form you haven't finished.
@@ -113,18 +113,18 @@ Every feature is free. The app shows a few ads, and a one-time in-app purchase r
 <p align="center">
   <img src="docs/screenshots/en/iphone-hosts.png" width="30%" alt="iPhone Hosts page: recent connections, then the Production group with its hosts">&nbsp;
   <img src="docs/screenshots/en/iphone-status.png" width="30%" alt="iPhone Status page: a card per server with CPU, memory and disk rings, network rates and load">&nbsp;
-  <img src="docs/screenshots/en/iphone-terminal.png" width="30%" alt="iPhone terminal: a health check, a directory listing and a deploy status in color"><br>
-  <em>iPhone: hosts in groups, live server status, and the terminal</em>
+  <img src="docs/screenshots/en/iphone-terminal.png" width="30%" alt="iPhone terminal: git log, a deploy check and a directory listing in color, above the extra keys and the keyboard"><br>
+  <em>iPhone: hosts in groups, live server status, and the terminal with its extra keys</em>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/en/ipad-terminal.png" alt="iPad: the sidebar menu with Terminals selected, and a terminal showing a health check and docker compose ps"><br>
-  <em>iPad: a big terminal beside the sidebar menu</em>
+  <img src="docs/screenshots/en/ipad-terminal.png" alt="iPad: the sidebar menu with Terminals selected, a terminal showing git log, a deploy check and compose.yaml, and the same host's SFTP files beside it"><br>
+  <em>iPad: the terminal beside the sidebar menu, its files beside it</em>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/en/duo-files.png" alt="iPhone Duo unfolded: a terminal on one side of the fold and the same host's SFTP files on the other"><br>
-  <em>iPhone Duo: the terminal on one side of the fold, its files on the other</em>
+  <img src="docs/screenshots/en/ipad-assistant.png" alt="iPad: a terminal on the left, and on its right the AI assistant, which ran two grep commands over the logs on the host and answers in Markdown whether the payment webhooks still fail, with a command to copy"><br>
+  <em>iPad: the AI assistant beside the terminal, running commands on the host to answer</em>
 </p>
 
 ## Download
