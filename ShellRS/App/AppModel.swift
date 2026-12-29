@@ -246,14 +246,19 @@ final class AppModel {
 
     /// Shows `session` in the place of the list, as a tap on it does. Gone to
     /// from another terminal with its tools drawn up, they stay on the same one,
-    /// of this one's host.
+    /// of this one's host. It is typed into straight away, as one just
+    /// connected is; one still connecting is once it has.
     func show(_ session: TerminalSession) {
         let tool = sideToolInPanel ? sideTool : nil
+        let inSight = terminalShown && shownSession === session
         shownSession = session
         if let tool {
             sideTool = tool
         }
         terminalsForward()
+        if !inSight, session.state == .connected {
+            session.surface.takeInput()
+        }
     }
 
     /// 收起: back to the list, the terminal still chosen and connected.

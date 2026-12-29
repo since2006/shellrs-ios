@@ -15,8 +15,12 @@ final class Keyboard {
     /// attached or gone since, `nil`.
     @ObservationIgnored private var seen: Bool?
 
+    /// Whether a keyboard is attached. The tests say so themselves: a
+    /// simulator has the Mac's, once typed into.
+    @ObservationIgnored var attached: () -> Bool = { GCKeyboard.coalesced != nil }
+
     /// Whether typing takes room of the screen.
-    var typesOnScreen: Bool { seen ?? (GCKeyboard.coalesced == nil) }
+    var typesOnScreen: Bool { seen ?? !attached() }
 
     private init() {
         let center = NotificationCenter.default
@@ -24,7 +28,7 @@ final class Keyboard {
             self, selector: #selector(moves), name: UIResponder.keyboardWillChangeFrameNotification,
             object: nil)
         for name in [Notification.Name.GCKeyboardDidConnect, .GCKeyboardDidDisconnect] {
-            center.addObserver(self, selector: #selector(attached), name: name, object: nil)
+            center.addObserver(self, selector: #selector(attachedOrGone), name: name, object: nil)
         }
     }
 
@@ -48,7 +52,7 @@ final class Keyboard {
         }
     }
 
-    @objc private func attached() {
+    @objc private func attachedOrGone() {
         seen = nil
     }
 

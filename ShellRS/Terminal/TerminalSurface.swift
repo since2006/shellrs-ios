@@ -1,4 +1,3 @@
-import GameController
 import SwiftTerm
 import SwiftUI
 import UIKit
@@ -118,6 +117,14 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         next.restoreInput = restoreInput || view.isFirstResponder
         restoreInput = false
         gaveInput = true
+    }
+
+    /// Gone to by the user, it is typed into straight away: the keyboard comes
+    /// up as it shows, or once what is in front of it goes. Not in the place
+    /// of its tools' panel.
+    func takeInput() {
+        restoreInput = true
+        attachedToWindow()
     }
 
     func attachedToWindow() {
@@ -324,7 +331,7 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
     /// window: shown, the terminal is typed into straight away. Without a
     /// keyboard it stays as it is, rather than bring up the on-screen one.
     func focusForKeyboard() {
-        guard GCKeyboard.coalesced != nil else {
+        guard Keyboard.shared.attached() else {
             return
         }
         DispatchQueue.main.async {

@@ -1,5 +1,6 @@
 import Foundation
 import ShellRSCore
+import SwiftUI
 import Testing
 import UIKit
 
@@ -85,6 +86,44 @@ struct ServerTests {
 
         #expect(try await trustEachKey(session) == [nil])
         try await expectAShell(session)
+    }
+
+    /// A terminal already open, gone to from the list, is typed into straight
+    /// away, as one just connected is.
+    @Test(arguments: [350.0, 900.0])
+    func anOpenTerminalGoneToIsTypedIntoStraightAway(width: Double) async throws {
+        let server = try #require(TestServer.address)
+        // As on a phone: with a keyboard attached it takes the keys anyway.
+        let attached = Keyboard.shared.attached
+        Keyboard.shared.attached = { false }
+        defer { Keyboard.shared.attached = attached }
+        let store = test.core.store()
+        let id = try await store.addHost(
+            draft: draft(address: server.address, port: server.port, user: TestServer.user),
+            password: .set(value: TestServer.password), proxyPassword: .keep)
+        let model = AppModel(core: test.core, deviceName: "Test")
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(
+            rootView: RootView()
+                .environment(model)
+                .environment(\.horizontalSizeClass, width > 600 ? .regular : .compact)
+                .frame(width: width, height: 600))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+
+        try model.connect(try #require(store.host(id: id)))
+        let session = try #require(model.shownSession)
+        defer { session.disconnect() }
+        #expect(try await trustEachKey(session) == [nil])
+        let view = session.surface.view
+        try await waitUntil("it takes the keys once connected") { view.isFirstResponder }
+
+        model.hideTerminal()
+        try await waitUntil("the list is in its place") { view.window == nil }
+        #expect(!view.isFirstResponder)
+        model.show(session)
+        try await waitUntil("it takes the keys again") { view.isFirstResponder }
     }
 
     @Test func foldingDuringAuthenticationDoesNotCancelAndThePtyFollowsItsViewport() async throws {

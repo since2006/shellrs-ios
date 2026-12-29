@@ -164,6 +164,40 @@ struct TerminalSurfaceTests {
         #expect(!first.view.isFirstResponder)
     }
 
+    /// Gone to from the list, a terminal takes the keys once it shows and
+    /// nothing is in front of it; its keyboard put away, it stays so.
+    @Test func aTerminalGoneToTakesTheKeysOnceItShows() throws {
+        let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        let controller = UIViewController()
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let surface = TerminalSurface(fontSize: 13)
+        func show(allowsFocus: Bool = true) -> TerminalSurfaceHost {
+            let host = TerminalSurfaceHost(surface: surface, allowsFocus: allowsFocus)
+            controller.view.addSubview(host)
+            host.frame = CGRect(x: 0, y: 0, width: 400, height: 300)
+            return host
+        }
+        surface.takeInput()
+        #expect(!surface.view.isFirstResponder)
+        var host = show()
+        #expect(surface.view.isFirstResponder)
+
+        surface.dismissInput()
+        surface.detach(from: host)
+        surface.takeInput()
+        host = show(allowsFocus: false)
+        #expect(!surface.view.isFirstResponder)
+        surface.setFocusAllowed(true)
+        #expect(surface.view.isFirstResponder)
+        surface.dismissInput()
+        surface.setFocusAllowed(false)
+        surface.setFocusAllowed(true)
+        #expect(!surface.view.isFirstResponder)
+    }
+
     /// The keyboard comes up in English, whatever was typed with elsewhere,
     /// then as the user left it in that terminal.
     @Test func theKeyboardStartsInEnglishThenStaysAsLeft() {
@@ -272,6 +306,8 @@ struct TerminalSurfaceTests {
         #expect(!surface.view.isFirstResponder)
         surface.focus()
         #expect(!surface.view.becomeFirstResponder())
+        surface.takeInput()
+        #expect(!surface.view.isFirstResponder)
         #expect(wanted == 0)
         // As a tap on it does.
         surface.focus(asked: true)
