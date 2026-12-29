@@ -261,6 +261,16 @@ final class TerminalSurface: NSObject, TerminalViewDelegate {
         _ = view.becomeFirstResponder()
     }
 
+    /// The keyboard a terminal comes up with, of those the user has: English
+    /// to begin with, as commands are, then the `last` one used in it. Nil,
+    /// without an English one: the system's choice.
+    static func keyboard(last: UITextInputMode?, among all: [UITextInputMode]) -> UITextInputMode? {
+        if let last, all.contains(last) {
+            return last
+        }
+        return all.first { $0.primaryLanguage?.hasPrefix("en") == true }
+    }
+
     /// Explicitly hiding or leaving a terminal ends its input intent. A later
     /// resize may restore active input, but must not resurrect a dismissed keyboard.
     func dismissInput() {
@@ -442,14 +452,32 @@ private final class ResizingTerminalView: TerminalView {
     /// It takes the keys, or no longer does.
     var focusChanged: (Bool) -> Void = { _ in }
 
+    /// The keyboard it was last typed into with.
+    private var lastKeyboard: UITextInputMode?
+    /// The keyboard to come up with, only as it takes the keys: said any
+    /// later, it would undo the user's switching to another.
+    private var startingKeyboard: UITextInputMode?
+
+    override var textInputMode: UITextInputMode? {
+        startingKeyboard ?? super.textInputMode
+    }
+
     override func becomeFirstResponder() -> Bool {
-        guard !refusesKeys(), super.becomeFirstResponder() else { return false }
+        guard !refusesKeys() else { return false }
+        if !isFirstResponder {
+            startingKeyboard = TerminalSurface.keyboard(
+                last: lastKeyboard, among: UITextInputMode.activeInputModes)
+        }
+        defer { startingKeyboard = nil }
+        guard super.becomeFirstResponder() else { return false }
         focusChanged(true)
         return true
     }
 
     override func resignFirstResponder() -> Bool {
+        let keyboard = isFirstResponder ? textInputMode : nil
         guard super.resignFirstResponder() else { return false }
+        lastKeyboard = keyboard ?? lastKeyboard
         focusChanged(false)
         return true
     }

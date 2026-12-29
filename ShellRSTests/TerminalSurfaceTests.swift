@@ -164,6 +164,27 @@ struct TerminalSurfaceTests {
         #expect(!first.view.isFirstResponder)
     }
 
+    /// The keyboard comes up in English, whatever was typed with elsewhere,
+    /// then as the user left it in that terminal.
+    @Test func theKeyboardStartsInEnglishThenStaysAsLeft() {
+        final class Mode: UITextInputMode {
+            private var language = ""
+            override var primaryLanguage: String? { language }
+            static func of(_ language: String) -> Mode {
+                let mode = Mode()
+                mode.language = language
+                return mode
+            }
+        }
+        let (pinyin, emoji, english) = (Mode.of("zh-Hans"), Mode.of("emoji"), Mode.of("en-US"))
+        let all = [pinyin, emoji, english]
+        #expect(TerminalSurface.keyboard(last: nil, among: all) === english)
+        #expect(TerminalSurface.keyboard(last: pinyin, among: all) === pinyin)
+        // Removed in the system's settings since.
+        #expect(TerminalSurface.keyboard(last: pinyin, among: [emoji, english]) === english)
+        #expect(TerminalSurface.keyboard(last: nil, among: [pinyin, emoji]) == nil)
+    }
+
     /// What AI 助手's `read_terminal` gets: the last lines, a line the
     /// terminal wrapped as the one it is, the blank ones under the last left
     /// out, and whether a full-screen program shows.

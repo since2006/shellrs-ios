@@ -17,6 +17,7 @@ ShellRS now has a look of its own, the same on iPhone and iPad.
 - In Files, tapping a file shows its details first, to preview or download it from there.
 - In Status, tapping a ring flips them all. Charts always show the last 3 minutes.
 - In forms, what is wrong is said right under the field, and leaving with unsaved changes asks first.
+- A terminal opens with the English keyboard. Switch to another, and that terminal keeps it.
 
 ### Fixed
 
