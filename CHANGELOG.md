@@ -24,6 +24,7 @@ ShellRS now has a look of its own, the same on iPhone and iPad.
 
 - The icons of Debian and some other systems are no longer distorted.
 - In a resizable window on iPad, the window’s buttons no longer cover the title bar.
+- With sync on WebDAV through a gateway to other storage, such as OpenList, other devices’ unchanged data is no longer downloaded again and again, and changing the sync password no longer fails.
 
 ## [1.1.0] - 2026-12-26
 
