@@ -165,7 +165,7 @@ macOS、Windows、Linux 版到 [shellrs.com/download](https://shellrs.com/downlo
 git clone https://github.com/since2006/shell-rs.git
 git clone https://github.com/since2006/shellrs-ios.git
 cd shellrs-ios
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+(cd "${SHELLRS_DIR:-../shell-rs}" && rustup target add aarch64-apple-ios aarch64-apple-ios-sim)
 scripts/build-core.sh
 open ShellRS.xcodeproj
 ```

@@ -8,13 +8,14 @@
 
 ## 构建
 
-使用 Xcode 27.1 或更新版本构建，以启用 iPhone Duo 的完整显示区域和系统竖向栏；最低运行系统仍为 iOS 17。另需 shell-rs 那边的 Rust 工具链，外加：
+使用 Xcode 27.1 或更新版本构建，以启用 iPhone Duo 的完整显示区域和系统竖向栏。最低运行系统仍为 iOS 17。
 
-```sh
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim
-```
+1. 把 shell-rs 检出在本仓库旁边（`../shell-rs`），或用 `SHELLRS_DIR` 指向它。首次构建或 `shell-rs/rust-toolchain.toml` 指定的 Rust 版本变化后，从本仓库根目录运行下面的命令。它会进入 shell-rs 目录，为构建核心用的工具链安装真机和模拟器目标。
 
-1. 把 shell-rs 检出在本仓库旁边（`../shell-rs`），或用 `SHELLRS_DIR` 指过去。
+   ```sh
+   (cd "${SHELLRS_DIR:-../shell-rs}" && rustup target add aarch64-apple-ios aarch64-apple-ios-sim)
+   ```
+
 2. 编核心：`scripts/build-core.sh`。它跑 shell-rs 的 `scripts/build-ios.sh`，把 `ShellRSCore.xcframework` 和生成的 `ShellRSCore.swift` 拷进 `Packages/ShellRSCore`（这两样不进库）。检出的提交和 `Packages/ShellRSCore/core-revision` 不同、或 crates 有没提交的改动时会提醒。最后跑 `scripts/licenses.py` 重写「开源许可」的清单 `ShellRS/About/Licenses.json`（进库；SwiftTerm 的许可证从它的检出里读，还没构建过 App 时沿用清单里版本相同的那条）。
 3. 打开 `ShellRS.xcodeproj`。第一次构建 Xcode 会问是否信任 SwiftTerm 的构建插件 `SwiftTermBuildInfoPlugin`（只生成版本信息），选「Trust & Enable」。
 4. 真机运行要签名：新建 `Config/Local.xcconfig`（不进库），写一行 `DEVELOPMENT_TEAM = 你的 Team ID`。工程文件里不写 Team，版本号只在 `Config/ShellRS.xcconfig` 里。

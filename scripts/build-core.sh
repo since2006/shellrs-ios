@@ -11,8 +11,7 @@
 # with. A checkout at another commit, or with changes to its crates, is
 # built all the same, with a warning.
 #
-# Needs what shell-rs's scripts/build-ios.sh needs: Xcode and
-# `rustup target add aarch64-apple-ios aarch64-apple-ios-sim`.
+# Needs Xcode and both iOS targets on the Rust toolchain used by shell-rs.
 set -eu
 cd "$(dirname "$0")/.."
 package="$PWD/Packages/ShellRSCore"
@@ -25,6 +24,21 @@ if [ "$revision" != "$expected" ]; then
 fi
 if [ -n "$(git -C "$shellrs" status --porcelain -- crates Cargo.lock)" ]; then
     echo "warning: shell-rs has changes not committed" >&2
+fi
+
+# build-ios.sh runs Cargo in shell-rs, where rust-toolchain.toml can
+# select a different toolchain from the one in this directory.
+if command -v rustup >/dev/null 2>&1; then
+    targets="aarch64-apple-ios aarch64-apple-ios-sim"
+    installed=$(cd "$shellrs" && rustup target list --installed)
+    for target in $targets; do
+        if ! printf '%s\n' "$installed" | grep -Fxq "$target"; then
+            toolchain=$(cd "$shellrs" && rustup show active-toolchain)
+            echo "error: Rust toolchain ${toolchain%% *} is missing $target" >&2
+            echo "  rustup target add --toolchain ${toolchain%% *} $targets" >&2
+            exit 1
+        fi
+    done
 fi
 
 IPHONEOS_DEPLOYMENT_TARGET=17.0 "$shellrs/scripts/build-ios.sh"

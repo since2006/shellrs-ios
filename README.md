@@ -165,7 +165,7 @@ You need Xcode 27.1 or later and [rustup](https://rustup.rs). The app runs on iO
 git clone https://github.com/since2006/shell-rs.git
 git clone https://github.com/since2006/shellrs-ios.git
 cd shellrs-ios
-rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+(cd "${SHELLRS_DIR:-../shell-rs}" && rustup target add aarch64-apple-ios aarch64-apple-ios-sim)
 scripts/build-core.sh
 open ShellRS.xcodeproj
 ```
