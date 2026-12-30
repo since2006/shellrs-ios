@@ -1,5 +1,7 @@
 # ShellRS — iPhone Duo App Store 截图
 
+> 这里是 1.0 的那一套。1.2.0 起内外屏都用 `../source/compose.py` 排版，拍法和版式见 `../prompts/final-prompts.md`。
+
 本套共 8 张成品：简体中文、English 各 4 页，顺序为终端、主机、远程文件、同步。应用采用浅色模式，终端保留应用实际使用的黑色背景。
 
 ## 交付文件

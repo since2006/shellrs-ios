@@ -2,7 +2,7 @@
 
 以下是根据最终交付版本整理的复用提示词。最终成品通过真实应用截图和原生字体排版合成，并非完全由图像模型生成。
 
-1.2.0（自己的界面）起，iPhone、iPad 和 Google Play 的图用 `../source/compose.py` 排版：把各页截图按「种类-页面.png」放进 `zh/`、`en/`，跑一次就出全部尺寸，文案和坐标都在脚本里，和下面的表一致。截图的服务器和设置见 `docs/DEVELOPMENT.md` 的「README 的截图」。
+1.2.0（自己的界面）起，iPhone、iPad、iPhone Duo、创意素材和 Google Play 的图都用 `../source/compose.py` 排版：把各页截图按「种类-页面.png」放进 `zh/`、`en/`，跑一次就出全部尺寸，文案和坐标都在脚本里，和下面的表一致。截图的服务器和设置见 `docs/DEVELOPMENT.md` 的「README 的截图」。
 
 ## 所有素材共用
 
@@ -52,23 +52,29 @@
 | 远程文件 | English | Remote files | Made simple | Your terminal and SFTP files, side by side. |
 | AI 助手 | English | AI assistant | By your side | Reads your logs. Uses your own model. |
 
+## iPhone Duo 内外屏各五页，中英文各一套
+
+内屏（`duo`）2853 × 2007 px 横版，版式和文案同 iPad，设备圆角更大。拍摄时把侧栏收成图标栏：状态页排得下两列，主机页放得下列表和旁边的详情；终端字号 11，命令不折行；终端页打开系统监控，对得上「工具就在右边」。
+
+外屏（`duo-cover`）1398 × 2034 px 竖版，文案同 iPhone。画布接近方形，两行大标题会把设备挤小，所以品牌一行、标题两段并排一行、副标题一行，下面放完整的设备，高约 1478；书脊一侧（左）的两个角接近直角，外侧两个角是大圆角，和实物一致。
+
+内外屏在同一台 iPhone Duo 模拟器上拍：`simctl io <udid> screenshot --display=1`（外屏）、`--display=3`（内屏），都加 `--mask=ignored`。展开用 UI 测试里的 `XCUIDevice.shared.hinge?.angle = .pi`，要 iOS 27.3 的模拟器，27.2 上报「Setting hinge angle is unsupported」；`simctl` 没有折叠命令。
+
 ## Google Play，中英文各一套
 
 手机 1080 × 2160 px（长边不能超过短边的两倍），版式和文案同 iPhone；平板 2560 × 1600 px，版式和文案同 iPad。
 
 ## 创意素材，中英文各两张
 
-产品页标题图使用 3840 × 1646 px，搜索结果图使用 3840 × 2560 px。左侧品牌与两行大标题，右侧单台正面 iPhone。标题图展示终端界面，搜索图展示主机管理界面。每种宽高比分别排版，关键内容保留安全边距。
+产品页标题图（`header`）3840 × 1646 px，搜索结果图（`search`）3840 × 2560 px，都用 PNG。苹果在不同设备和位置会裁掉四周，只保证安全区里的看得到：标题图是从 (1097,493) 起的 1646 × 661，搜索图是从 (836,765) 起的 2168 × 1030。标题和副标题必须整个在安全区里，两侧和下面的设备可以被裁。
 
-标题图参考：品牌从 (610,260) 开始，图标尺寸 132；两行标题顶部约 575、850，最大字号 230；副标题顶部约 1215，字号 70；右侧设备约 (2300,70)，高度 1500。
+标题两段并排一行、居中，第一段深石墨色、第二段墨绿色；下面一行副标题；再下面居中放一台横向 iPad，伸出画布底边，两侧各一台完整的 iPhone。标题图：标题顶部 493，字号中文 188、英文 138，副标题 72，iPad 宽 1560，iPhone 宽 520；iPad 是终端和文件，手机是主机和 AI 助手。搜索图：标题顶部 765，字号中文 200、英文 176，副标题 88，iPad 宽 2080，iPhone 宽 700；iPad 是主机列表和详情，手机是状态和远程文件。改了文案要重新量标题有没有出安全区。
 
-搜索图参考：品牌从 (350,395) 开始，图标尺寸 184；两行标题顶部约 890、1245，最大字号 230；两行副标题顶部约 1685、1801，字号 66；右侧设备约 (2350,165)，高度 2220。英文按可用空间调整字号，保证完整可读。
-
-| 用途 | 语言 | 第一行 | 第二行 | 副标题 |
+| 用途 | 语言 | 第一段 | 强调段 | 副标题 |
 | --- | --- | --- | --- | --- |
 | 产品页标题 | 简体中文 | 终端在手 | 随时掌控 | SSH · 主机管理 · SFTP |
 | 产品页标题 | English | Your terminal | Anywhere | SSH · Hosts · SFTP |
-| 搜索结果 | 简体中文 | SSH · SFTP | 一手掌控 | 主机管理 · 远程文件 / 端到端加密同步 |
-| 搜索结果 | English | SSH & SFTP | Within reach | Hosts, remote files and / end-to-end encrypted sync. |
+| 搜索结果 | 简体中文 | SSH · SFTP | 一手掌控 | 主机管理 · 远程文件 · 端到端加密同步 |
+| 搜索结果 | English | SSH & SFTP | Within reach | Hosts, files and end-to-end encrypted sync |
 
-表中的 `/` 表示副标题换行，不输出斜杠。实际上传前按 App Store Connect 当时的规格及预览裁剪结果再次核对。
+实际上传前按 App Store Connect 当时的规格及预览裁剪结果再次核对。
