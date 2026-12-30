@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The stores' pictures, from screenshots of the app: `../prompts/final-prompts.md` has the layout.
 
-  compose.py <screenshots> <out> [iphone,ipad,duo,duo-cover,header,search,phone,tablet]
+  compose.py <screenshots> <out> [iphone,ipad,duo,duo-cover,header,search,phone,tablet,feature]
 
 <screenshots> holds zh/ and en/, each with <kind>-<page>.png: iphone, ipad, duo (iPhone Duo
 open) and duo-cover (closed) for the App Store, phone and tablet for Google Play, and the
 pages terminal, hosts, status, files and assistant. header and search, the App Store's
-creative assets, are made from the iphone and ipad ones. Drawn by Chrome, without a window.
+creative assets, are made from the iphone and ipad ones; feature, Google Play's feature graphic,
+from the phone ones. Drawn by Chrome, without a window.
 """
 import os
 import subprocess
@@ -30,14 +31,17 @@ PAGES = {  # name: (first, second, under it on a phone, on a tablet)
            "assistant": ("AI assistant", "By your side", "Reads your logs. Uses your own model.", "Reads your logs. Uses your own model.")}}
 # The words of the creative assets: first, second, under them
 ASSETS = {"zh": {"header": ("终端在手", "随时掌控", "SSH · 主机管理 · SFTP"),
-                 "search": ("SSH · SFTP", "一手掌控", "主机管理 · 远程文件 · 端到端加密同步")},
+                 "search": ("SSH · SFTP", "一手掌控", "主机管理 · 远程文件 · 端到端加密同步"),
+                 "feature": ("终端在手", "随时掌控", "SSH · 服务器状态 · SFTP")},
           "en": {"header": ("Your terminal", "Anywhere", "SSH · Hosts · SFTP"),
-                 "search": ("SSH & SFTP", "Within reach", "Hosts, files and end-to-end encrypted sync")}}
+                 "search": ("SSH & SFTP", "Within reach", "Hosts, files and end-to-end encrypted sync"),
+                 "feature": ("Your terminal", "Anywhere", "SSH · Server status · SFTP")}}
 # kind: width, height, the screenshot's width/height, tall layout?, the screen's corner
 KINDS = {"iphone": (1206, 2622, 1206 / 2622, True, 118), "ipad": (2752, 2064, 4 / 3, False, 72), "duo": (2853, 2007, 2853 / 2007, False, 106),
          "duo-cover": (1398, 2034, 1398 / 2034, True, 150), "phone": (1080, 2160, 1080 / 2400, True, 64), "tablet": (2560, 1600, 1.6, False, 48),
          # Apple's safe areas: only what is in them shows everywhere, so the words are.
-         "header": (3840, 1646, (1097, 493, 1646, 661)), "search": (3840, 2560, (836, 765, 2168, 1030))}
+         "header": (3840, 1646, (1097, 493, 1646, 661)), "search": (3840, 2560, (836, 765, 2168, 1030)),
+         "feature": (1024, 500)}
 CSS = """*{margin:0;box-sizing:border-box}body{background:#F3F1EC;position:relative;overflow:hidden;-webkit-font-smoothing:antialiased}
 div,img{position:absolute;white-space:nowrap}.t{font-weight:600;line-height:1}.b{font-family:'Helvetica Neue';font-weight:500;color:#1E2B32;line-height:1}.s{color:#4D565C;font-weight:500;line-height:1}"""
 
@@ -58,7 +62,7 @@ def draw(kind, lang, n, name, body):
     w, h = KINDS[kind][:2]
     face, heavy = faces(lang)
     html = f"""<meta charset="utf-8"><style>{CSS}body{{width:{w}px;height:{h}px;font-family:{face}}}.t{{font-weight:{heavy}}}</style>{body}"""
-    where = f"{OUT}/{'Google Play' if kind in ('phone', 'tablet') else 'App Store'}/{kind}/{'zh-Hans' if lang == 'zh' else 'en'}"
+    where = f"{OUT}/{'Google Play' if kind in ('phone', 'tablet', 'feature') else 'App Store'}/{kind}/{'zh-Hans' if lang == 'zh' else 'en'}"
     os.makedirs(where, exist_ok=True)
     src = f"{WORK}/page.html"
     open(src, "w").write(html)
@@ -86,6 +90,21 @@ def asset(kind, lang):
     phones = "".join(device(x, side + 14, phone, phone * 2622 / 1206, 14, [118 * phone / 1206] * 4, f"{raw}/iphone-{name}.png")
                      for x, name in (((w - pad) / 2 - phone - 130, left), ((w + pad) / 2 + 130, right)))
     draw(kind, lang, 0, kind, phones + words + device((w - pad) / 2, top, pad, pad * 3 / 4, 20, [72 * pad / 2240] * 4, f"{raw}/ipad-files.png" if header else f"{raw}/ipad-hosts.png"))
+
+
+def feature(lang):
+    """Google Play's feature graphic: the words on the left, two phones on the right, off the bottom edge.
+    No icon: Play shows it beside the graphic."""
+    first, second, under = ASSETS[lang]["feature"]
+    size, line = (88, 100) if lang == "zh" else (64, 74)
+    left, top = 64, 118 if lang == "zh" else 138
+    words = f"""<div class="b" style="left:{left}px;top:{top}px;font-size:34px">ShellRS</div>
+<div class="t" style="left:{left-2}px;top:{top+58}px;font-size:{size}px;color:#1E2B32">{first}</div><div class="t" style="left:{left-2}px;top:{top+58+line}px;font-size:{size}px;color:#007E73">{second}</div>
+<div class="s" style="left:{left}px;top:{top+58+2*line+14}px;font-size:25px">{under}</div>"""
+    phone = 226
+    phones = "".join(device(x, y, phone, phone * 2400 / 1080, 6, [64 * phone / 608] * 4, f"{RAW}/{lang}/phone-{name}.png")
+                     for x, y, name in ((500, 52, "terminal"), (754, 100, "status")))
+    draw("feature", lang, 0, "feature", words + phones)
 
 
 def page(kind, lang, name):
@@ -138,5 +157,7 @@ for kind in (sys.argv[3].split(",") if len(sys.argv) > 3 else KINDS):
     for lang in PAGES:
         if kind in ("header", "search"):
             asset(kind, lang)
+        elif kind == "feature":
+            feature(lang)
         else:
             for name in PAGES[lang]: page(kind, lang, name)
